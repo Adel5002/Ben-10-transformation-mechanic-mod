@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
  * a random delay so they do not all appear at once. Seeded by the entity so it never flickers.
  */
 public final class SpikeField {
-    public static final int COUNT = 90;
+    public static final int COUNT = 60;
 
     public final Vec3[] dir = new Vec3[COUNT];
     public final Vec3[] u = new Vec3[COUNT];
@@ -47,7 +47,7 @@ public final class SpikeField {
             u[i] = a.scale(Math.cos(twist)).add(b.scale(Math.sin(twist)));
             v[i] = d.cross(u[i]).normalize();
             length[i] = 0.45f + r.nextFloat() * 1.3f;
-            width[i] = 0.45f + r.nextFloat() * 0.75f;
+            width[i] = 0.7f + r.nextFloat() * 0.9f;
             delay[i] = r.nextFloat() * 0.5f;
         }
     }

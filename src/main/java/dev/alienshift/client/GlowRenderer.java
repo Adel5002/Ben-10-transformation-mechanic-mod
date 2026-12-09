@@ -78,15 +78,23 @@ public final class GlowRenderer {
             double w = (0.05 + 0.3 * Math.min(g, 1.15f)) * field.width[i] * scale;
             Vec3 tip = c.add(d.scale(tipR));
             Vec3 base = tip.add(d.scale(len));
+            // seen from outside, a spike flying at the camera fades instead of covering the screen
+            float sa = a;
+            if (minTip <= 0) {
+                double along = Math.max(0, Math.min(len, -tip.dot(d)));
+                double near = tip.add(d.scale(along)).length() - w;
+                sa *= clamp01((float) (near - 0.6) / 2.4f);
+                if (sa <= 0.001f) continue;
+            }
             Vec3 du = field.u[i].scale(w), dv = field.v[i].scale(w);
             Vec3[] corners = {base.add(du).add(dv), base.subtract(du).add(dv), base.subtract(du).subtract(dv), base.add(du).subtract(dv)};
             for (int k = 0; k < 4; k++) {
                 float shade = FACE_SHADE[k];
-                vertex(bb, m, tip, ShiftColors.WHITE, shade, a);
-                vertex(bb, m, corners[k], edge, shade, a);
-                vertex(bb, m, corners[(k + 1) % 4], edge, shade, a);
+                vertex(bb, m, tip, ShiftColors.WHITE, shade, sa);
+                vertex(bb, m, corners[k], edge, shade, sa);
+                vertex(bb, m, corners[(k + 1) % 4], edge, shade, sa);
             }
-            float capA = a * 0.7f;
+            float capA = sa * 0.7f;
             vertex(bb, m, corners[0], edge, 0.8f, capA);
             vertex(bb, m, corners[1], edge, 0.8f, capA);
             vertex(bb, m, corners[2], edge, 0.8f, capA);
