@@ -1,7 +1,7 @@
 {
   "item.alienshift.shift_device": "Shift Device",
   "form.alienshift.brute": "Brute",
-  "form.alienshift.sprinter": "Sprinter",
+  "form.alienshift.quickshift": "Quickshift",
   "form.alienshift.sprout": "Sprout",
   "key.categories.alienshift": "AlienShift",
   "key.alienshift.toggle": "Transform / revert",

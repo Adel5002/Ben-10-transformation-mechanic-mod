@@ -52,6 +52,7 @@ public final class ShiftServer {
     private static final ResourceLocation MOD_HEALTH = AlienShift.id("form_health");
     private static final ResourceLocation MOD_JUMP = AlienShift.id("form_jump");
     private static final ResourceLocation MOD_STEP = AlienShift.id("form_step");
+    private static final ResourceLocation MOD_KNOCKBACK = AlienShift.id("form_knockback");
 
     public static ShiftState state(Player player) {
         return player.getData(ModAttachments.SHIFT_STATE);
@@ -216,8 +217,10 @@ public final class ShiftServer {
         setModifier(player, Attributes.MOVEMENT_SPEED, MOD_SPEED, form.speed(), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         setModifier(player, Attributes.ATTACK_DAMAGE, MOD_ATTACK, form.attack(), AttributeModifier.Operation.ADD_VALUE);
         setModifier(player, Attributes.JUMP_STRENGTH, MOD_JUMP, form.jump(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        // the Sprinter runs straight up single blocks
-        setModifier(player, Attributes.STEP_HEIGHT, MOD_STEP, form == ShiftForms.SPRINTER ? 0.6 : 0, AttributeModifier.Operation.ADD_VALUE);
+        // Quickshift runs straight up single blocks
+        setModifier(player, Attributes.STEP_HEIGHT, MOD_STEP, form == ShiftForms.QUICKSHIFT ? 0.6 : 0, AttributeModifier.Operation.ADD_VALUE);
+        // mercury adaptation: the plates shift to soak up hits
+        setModifier(player, Attributes.KNOCKBACK_RESISTANCE, MOD_KNOCKBACK, form == ShiftForms.QUICKSHIFT ? 0.4 : 0, AttributeModifier.Operation.ADD_VALUE);
         float before = player.getMaxHealth();
         setModifier(player, Attributes.MAX_HEALTH, MOD_HEALTH, form.health(), AttributeModifier.Operation.ADD_VALUE);
         float gained = player.getMaxHealth() - before;
@@ -233,6 +236,7 @@ public final class ShiftServer {
                 java.util.Map.entry(Attributes.ATTACK_DAMAGE, MOD_ATTACK),
                 java.util.Map.entry(Attributes.JUMP_STRENGTH, MOD_JUMP),
                 java.util.Map.entry(Attributes.STEP_HEIGHT, MOD_STEP),
+                java.util.Map.entry(Attributes.KNOCKBACK_RESISTANCE, MOD_KNOCKBACK),
                 java.util.Map.entry(Attributes.MAX_HEALTH, MOD_HEALTH))) {
             AttributeInstance instance = player.getAttribute(pair.getKey());
             if (instance != null) instance.removeModifier(pair.getValue());
@@ -290,13 +294,20 @@ public final class ShiftServer {
         }
     }
 
-    /** The player cannot be hurt while the transformation sequence plays. */
+    /**
+     * The player cannot be hurt while the transformation sequence plays, nor while Quickshift phases
+     * through a dash. At a sprint, Quickshift's mercury plates soak up a quarter of every hit.
+     */
     @SubscribeEvent
     static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && state(player).phase() == ShiftPhase.TRANSFORMING
-                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        ShiftState s = state(player);
+        boolean quickshift = s.phase() == ShiftPhase.TRANSFORMED && form(s).orElse(null) == ShiftForms.QUICKSHIFT;
+        if (s.phase() == ShiftPhase.TRANSFORMING || (quickshift && s.abilityActive())) {
             event.setCanceled(true);
+        } else if (quickshift && player.isSprinting()) {
+            event.setAmount(event.getAmount() * 0.75f);
         }
     }
 

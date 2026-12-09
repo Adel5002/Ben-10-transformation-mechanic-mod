@@ -28,6 +28,10 @@ public record ShiftActionPayload(Action action) implements CustomPacketPayload {
 
     public static void handle(ShiftActionPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
+        if (payload.action() == Action.ABILITY) {
+            FormAbilities.use(player); // checks the current form itself
+            return;
+        }
         if (!ShiftServer.hasDevice(player)) return;
         switch (payload.action()) {
             case TOGGLE -> ShiftServer.toggle(player);

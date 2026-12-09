@@ -21,11 +21,16 @@ import org.joml.Vector3f;
 
 /** Active abilities of the forms, on the ability key. */
 public final class FormAbilities {
-    /** Sprinter dash: a burst of speed along the look direction that rams whatever is in the way. */
+    /**
+     * Quickshift phase dash: a burst of speed along the look direction. The body turns to liquid
+     * mercury: it rams whatever is in the way, takes no damage and slips through walls up to
+     * {@link #PHASE_RANGE} blocks thick.
+     */
     public static final int DASH_TICKS = 8;
     public static final int DASH_COOLDOWN = 50;
     private static final double DASH_SPEED = 1.55;
     private static final float DASH_DAMAGE = 5f;
+    public static final int PHASE_RANGE = 4;
 
     private static final Map<UUID, Vec3> DASH_DIR = new HashMap<>();
     private static final Map<UUID, Set<Integer>> DASH_HIT = new HashMap<>();
@@ -34,7 +39,7 @@ public final class FormAbilities {
     public static void use(ServerPlayer player) {
         ShiftState s = ShiftServer.state(player);
         ShiftForm form = ShiftServer.form(s).orElse(null);
-        if (form != ShiftForms.SPRINTER) return;
+        if (form != ShiftForms.QUICKSHIFT) return;
         if (!s.startAbility(DASH_TICKS, DASH_COOLDOWN)) return;
         Vec3 look = player.getLookAngle();
         Vec3 dir = new Vec3(look.x, 0, look.z);
@@ -63,8 +68,9 @@ public final class FormAbilities {
         player.resetFallDistance();
 
         ServerLevel level = player.serverLevel();
+        if (!level.noCollision(player, player.getBoundingBox().move(v))) phaseThrough(player, level, dir);
         Vec3 c = player.position().add(0, player.getBbHeight() * 0.5, 0);
-        level.sendParticles(new DustParticleOptions(new Vector3f(1f, 0.63f, 0.16f), 1.0f),
+        level.sendParticles(new DustParticleOptions(new Vector3f(0.51f, 0.91f, 1f), 1.0f),
                 c.x, c.y, c.z, 6, 0.25, 0.4, 0.25, 0);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 3, 0.2, 0.3, 0.2, 0.05);
         level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.1, player.getZ(), 1, 0.1, 0, 0.1, 0.01);
@@ -78,6 +84,29 @@ public final class FormAbilities {
             target.hurtMarked = true;
             level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK,
                     SoundSource.PLAYERS, 1.0f, 1.2f);
+        }
+    }
+
+    /** A wall ahead: look for room on the far side of it and slip through. */
+    private static void phaseThrough(ServerPlayer player, ServerLevel level, Vec3 dir) {
+        Vec3 from = player.position();
+        for (int k = 1; k <= PHASE_RANGE + 1; k++) {
+            for (double dy : new double[] {0, 1, -1}) {
+                Vec3 to = from.add(dir.scale(k + 0.6)).add(0, dy, 0);
+                if (!level.noCollision(player, player.getBoundingBox().move(to.subtract(from)))) continue;
+                if (level.getBlockState(net.minecraft.core.BlockPos.containing(to).below()).isAir()
+                        && level.getBlockState(net.minecraft.core.BlockPos.containing(to).below(2)).isAir() && dy >= 0) {
+                    // keep looking for ground beyond the wall rather than popping out in mid-air above a drop
+                    if (k < PHASE_RANGE + 1) continue;
+                }
+                Vec3 mid = from.add(0, player.getBbHeight() * 0.5, 0);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, mid.x, mid.y, mid.z, 20, 0.3, 0.5, 0.3, 0.05);
+                player.teleportTo(to.x, to.y, to.z);
+                Vec3 out = to.add(0, player.getBbHeight() * 0.5, 0);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, out.x, out.y, out.z, 20, 0.3, 0.5, 0.3, 0.05);
+                level.playSound(null, to.x, to.y, to.z, SoundEvents.CHORUS_FRUIT_TELEPORT, SoundSource.PLAYERS, 0.7f, 1.6f);
+                return;
+            }
         }
     }
 

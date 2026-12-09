@@ -106,7 +106,7 @@ public final class ShiftHud {
                 int color = s.isWarning(t) ? (lit ? ShiftColors.ALARM : ShiftColors.WHITE) : active.color();
                 g.drawString(font, line, x, y, color | 0xFF000000, true);
                 bar(g, x, y + 11, s.formTicksLeft() / (float) t.formDurationTicks(), color);
-                if (active == ShiftForms.SPRINTER) {
+                if (active == ShiftForms.QUICKSHIFT) {
                     Component ability = s.abilityCooldown() > 0
                             ? Component.translatable("hud.alienshift.ability_cooldown", (s.abilityCooldown() + 19) / 20)
                             : Component.translatable("hud.alienshift.ability_ready");

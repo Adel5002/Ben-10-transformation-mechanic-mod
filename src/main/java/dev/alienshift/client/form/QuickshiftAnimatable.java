@@ -17,24 +17,24 @@ import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * Animation logic of the Sprinter, shared by every player in that form (GeckoLib keeps a separate
+ * Animation logic of Quickshift, shared by every player in that form (GeckoLib keeps a separate
  * animation state per entity id). Animations follow what the player is doing; nothing extra is synced.
  */
-public final class SprinterAnimatable implements GeoReplacedEntity {
-    public static final SprinterAnimatable INSTANCE = new SprinterAnimatable();
+public final class QuickshiftAnimatable implements GeoReplacedEntity {
+    public static final QuickshiftAnimatable INSTANCE = new QuickshiftAnimatable();
 
-    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.sprinter.idle");
-    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.sprinter.walk");
-    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.sprinter.run");
-    private static final RawAnimation DASH = RawAnimation.begin().thenLoop("animation.sprinter.dash");
-    private static final RawAnimation POSE = RawAnimation.begin().thenPlay("animation.sprinter.pose").thenLoop("animation.sprinter.idle");
-    private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("animation.sprinter.attack");
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.quickshift.idle");
+    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.quickshift.walk");
+    private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.quickshift.run");
+    private static final RawAnimation DASH = RawAnimation.begin().thenLoop("animation.quickshift.dash");
+    private static final RawAnimation POSE = RawAnimation.begin().thenPlay("animation.quickshift.pose").thenLoop("animation.quickshift.idle");
+    private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("animation.quickshift.attack");
     /** Ticks after the swap during which the arrival pose plays. */
     private static final int POSE_TICKS = 20;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
-    private SprinterAnimatable() {}
+    private QuickshiftAnimatable() {}
 
     @Override
     public EntityType<?> getReplacingEntityType() {
@@ -47,10 +47,10 @@ public final class SprinterAnimatable implements GeoReplacedEntity {
         controllers.add(new AnimationController<>(this, "attack", 0, this::attack));
     }
 
-    private PlayState move(AnimationState<SprinterAnimatable> state) {
+    private PlayState move(AnimationState<QuickshiftAnimatable> state) {
         if (!(state.getData(DataTickets.ENTITY) instanceof Player player)) return state.setAndContinue(IDLE);
         String forced = FormDebug.anim();
-        if (forced != null) return state.setAndContinue(RawAnimation.begin().thenLoop("animation.sprinter." + forced));
+        if (forced != null) return state.setAndContinue(RawAnimation.begin().thenLoop("animation.quickshift." + forced));
         ShiftState s = ShiftServer.state(player);
         if (s.phase() == ShiftPhase.TRANSFORMING || (s.phase() == ShiftPhase.TRANSFORMED && s.phaseTick() < POSE_TICKS)) {
             return state.setAndContinue(POSE);
@@ -60,7 +60,7 @@ public final class SprinterAnimatable implements GeoReplacedEntity {
         return state.setAndContinue(IDLE);
     }
 
-    private PlayState attack(AnimationState<SprinterAnimatable> state) {
+    private PlayState attack(AnimationState<QuickshiftAnimatable> state) {
         Entity e = state.getData(DataTickets.ENTITY);
         if (e instanceof Player player && player.swinging) {
             return state.setAndContinue(ATTACK);

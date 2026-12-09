@@ -27,7 +27,8 @@ public final class ClientGameEvents {
         while (ClientKeys.TOGGLE.consumeClick()) send(ShiftActionPayload.Action.TOGGLE);
         while (ClientKeys.NEXT.consumeClick()) send(ShiftActionPayload.Action.NEXT_FORM);
         while (ClientKeys.PREVIOUS.consumeClick()) send(ShiftActionPayload.Action.PREVIOUS_FORM);
-        while (ClientKeys.ABILITY.consumeClick()) send(ShiftActionPayload.Action.ABILITY);
+        // the ability belongs to the form, not the device: the server checks the form itself
+        while (ClientKeys.ABILITY.consumeClick()) PacketDistributor.sendToServer(new ShiftActionPayload(ShiftActionPayload.Action.ABILITY));
 
         if (mc.isPaused()) return;
         // Predict between server syncs so timers and flashes run smoothly. Every state change resyncs.

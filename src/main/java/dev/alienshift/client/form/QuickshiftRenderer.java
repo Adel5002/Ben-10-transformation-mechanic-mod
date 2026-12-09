@@ -22,28 +22,43 @@ import software.bernie.geckolib.model.DefaultedEntityGeoModel;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
+import software.bernie.geckolib.util.Color;
 
-/** Draws a player in the Sprinter form instead of the human model. */
-public class SprinterRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, SprinterAnimatable> {
-    public SprinterRenderer(EntityRendererProvider.Context context) {
-        super(context, new DefaultedEntityGeoModel<>(AlienShift.id("sprinter"), true), SprinterAnimatable.INSTANCE);
+/** Draws a player in the Quickshift form instead of the human model. */
+public class QuickshiftRenderer extends GeoReplacedEntityRenderer<AbstractClientPlayer, QuickshiftAnimatable> {
+    /** Above 0 while drawing a see-through mercury copy: the phasing body or an afterimage. */
+    static float tintAlpha;
+
+    public QuickshiftRenderer(EntityRendererProvider.Context context) {
+        super(context, new DefaultedEntityGeoModel<>(AlienShift.id("quickshift"), true), QuickshiftAnimatable.INSTANCE);
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
         addRenderLayer(new WhiteLayer(this));
         this.shadowRadius = 0.45f;
     }
 
+    @Override
+    public RenderType getRenderType(QuickshiftAnimatable animatable, ResourceLocation texture, MultiBufferSource buffers,
+                                    float partialTick) {
+        return tintAlpha > 0 ? RenderType.entityTranslucent(texture) : super.getRenderType(animatable, texture, buffers, partialTick);
+    }
+
+    @Override
+    public Color getRenderColor(QuickshiftAnimatable animatable, float partialTick, int packedLight) {
+        return tintAlpha > 0 ? Color.ofARGB(tintAlpha, 0.62f, 0.95f, 1f) : super.getRenderColor(animatable, partialTick, packedLight);
+    }
+
     /** The white glow of the burst sequence on the form: right after it appears, and before it leaves. */
-    static final class WhiteLayer extends GeoRenderLayer<SprinterAnimatable> {
+    static final class WhiteLayer extends GeoRenderLayer<QuickshiftAnimatable> {
         private static final ResourceLocation WHITE = AlienShift.id("textures/misc/white.png");
 
-        WhiteLayer(SprinterRenderer renderer) {
+        WhiteLayer(QuickshiftRenderer renderer) {
             super(renderer);
         }
 
         @Override
-        public void render(PoseStack pose, SprinterAnimatable animatable, BakedGeoModel model, RenderType renderType,
+        public void render(PoseStack pose, QuickshiftAnimatable animatable, BakedGeoModel model, RenderType renderType,
                            MultiBufferSource buffers, VertexConsumer buffer, float partialTick, int light, int overlay) {
-            AbstractClientPlayer player = ((SprinterRenderer) getRenderer()).getCurrentEntity();
+            AbstractClientPlayer player = ((QuickshiftRenderer) getRenderer()).getCurrentEntity();
             if (player == null) return;
             ShiftState s = ShiftServer.state(player);
             BurstProfile.Frame f = ShiftFx.frame(s, Config.timings(), partialTick);
