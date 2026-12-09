@@ -3,12 +3,10 @@
   "form.alienshift.brute": "Brute",
   "form.alienshift.sprinter": "Sprinter",
   "form.alienshift.sprout": "Sprout",
-
   "key.categories.alienshift": "AlienShift",
   "key.alienshift.toggle": "Transform / revert",
   "key.alienshift.next": "Next form",
   "key.alienshift.previous": "Previous form",
-
   "hud.alienshift.ready": "V: transform  B/N: pick",
   "hud.alienshift.recharging": "Recharging %ss",
   "message.alienshift.recharging": "The device is recharging: %ss",
@@ -16,7 +14,6 @@
   "message.alienshift.ready": "The device is ready",
   "command.alienshift.unknown_form": "Unknown form",
   "command.alienshift.busy": "The device is busy",
-
   "alienshift.configuration.title": "AlienShift",
   "alienshift.configuration.transformTicks": "Transformation length (ticks)",
   "alienshift.configuration.cinematicMode": "Cinematic transformation",
@@ -26,5 +23,8 @@
   "alienshift.configuration.revertTicks": "Revert length (ticks)",
   "alienshift.configuration.rechargeTicks": "Recharge after timeout (ticks)",
   "alienshift.configuration.manualRechargeTicks": "Recharge after manual revert (ticks)",
-  "alienshift.configuration.stunTicks": "Daze after timeout (ticks)"
+  "alienshift.configuration.stunTicks": "Daze after timeout (ticks)",
+  "key.alienshift.ability": "Form ability",
+  "hud.alienshift.ability_ready": "Ability ready",
+  "hud.alienshift.ability_cooldown": "Ability %ss"
 }

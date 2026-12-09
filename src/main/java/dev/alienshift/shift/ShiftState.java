@@ -17,6 +17,9 @@ public final class ShiftState {
     private int formTicksLeft;
     private int rechargeTicksLeft;
     private boolean timedOut;
+    /** Ticks left of the form's active ability, and of its cooldown. Not saved: a relog just ends them. */
+    private int abilityTicks;
+    private int abilityCooldown;
 
     public ShiftState() {}
 
@@ -32,7 +35,15 @@ public final class ShiftState {
     }
 
     public ShiftState copy() {
-        return new ShiftState(phase, formId, selected, phaseTick, formTicksLeft, rechargeTicksLeft, timedOut);
+        ShiftState c = new ShiftState(phase, formId, selected, phaseTick, formTicksLeft, rechargeTicksLeft, timedOut);
+        c.setAbility(abilityTicks, abilityCooldown);
+        return c;
+    }
+
+    /** Restores the ability timers (network sync). */
+    public void setAbility(int ticks, int cooldown) {
+        abilityTicks = Math.max(0, ticks);
+        abilityCooldown = Math.max(0, cooldown);
     }
 
     public void copyFrom(ShiftState other) {
@@ -43,6 +54,8 @@ public final class ShiftState {
         formTicksLeft = other.formTicksLeft;
         rechargeTicksLeft = other.rechargeTicksLeft;
         timedOut = other.timedOut;
+        abilityTicks = other.abilityTicks;
+        abilityCooldown = other.abilityCooldown;
     }
 
     // ---- queries ----
@@ -54,6 +67,12 @@ public final class ShiftState {
     public int formTicksLeft() { return formTicksLeft; }
     public int rechargeTicksLeft() { return rechargeTicksLeft; }
     public boolean timedOut() { return timedOut; }
+    public int abilityTicks() { return abilityTicks; }
+    public int abilityCooldown() { return abilityCooldown; }
+
+    public boolean abilityActive() {
+        return phase == ShiftPhase.TRANSFORMED && abilityTicks > 0;
+    }
 
     public boolean hasForm() {
         return !formId.isEmpty();
@@ -120,6 +139,14 @@ public final class ShiftState {
         return true;
     }
 
+    /** Starts the form's ability. Returns false unless transformed and off cooldown. */
+    public boolean startAbility(int duration, int cooldown) {
+        if (phase != ShiftPhase.TRANSFORMED || abilityCooldown > 0 || abilityTicks > 0) return false;
+        abilityTicks = duration;
+        abilityCooldown = duration + cooldown;
+        return true;
+    }
+
     /** Debug/command helper: sets the remaining form time. */
     public void setFormTicksLeft(int ticks) {
         if (phase == ShiftPhase.TRANSFORMED) formTicksLeft = Math.max(1, ticks);
@@ -139,6 +166,8 @@ public final class ShiftState {
         phaseTick = 0;
         formTicksLeft = 0;
         timedOut = false;
+        abilityTicks = 0;
+        abilityCooldown = 0;
     }
 
     // ---- tick ----
@@ -164,6 +193,8 @@ public final class ShiftState {
             }
             case TRANSFORMED -> {
                 phaseTick++;
+                if (abilityTicks > 0) abilityTicks--;
+                if (abilityCooldown > 0) abilityCooldown--;
                 formTicksLeft--;
                 if (formTicksLeft <= 0) {
                     beginRevert(true, out);
@@ -194,6 +225,8 @@ public final class ShiftState {
     private void beginRevert(boolean timeout, List<ShiftEvent> out) {
         phase = ShiftPhase.REVERTING;
         phaseTick = 0;
+        abilityTicks = 0;
+        abilityCooldown = 0;
         formTicksLeft = 0;
         timedOut = timeout;
         out.add(ShiftEvent.REVERT_STARTED);
@@ -202,6 +235,6 @@ public final class ShiftState {
     @Override
     public String toString() {
         return "ShiftState{" + phase + ", form=" + formId + ", sel=" + selected + ", t=" + phaseTick
-                + ", left=" + formTicksLeft + ", recharge=" + rechargeTicksLeft + ", timedOut=" + timedOut + '}';
+                + ", left=" + formTicksLeft + ", recharge=" + rechargeTicksLeft + ", timedOut=" + timedOut + ", ability=" + abilityTicks + "/" + abilityCooldown + '}';
     }
 }

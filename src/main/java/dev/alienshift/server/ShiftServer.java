@@ -51,6 +51,7 @@ public final class ShiftServer {
     private static final ResourceLocation MOD_ATTACK = AlienShift.id("form_attack");
     private static final ResourceLocation MOD_HEALTH = AlienShift.id("form_health");
     private static final ResourceLocation MOD_JUMP = AlienShift.id("form_jump");
+    private static final ResourceLocation MOD_STEP = AlienShift.id("form_step");
 
     public static ShiftState state(Player player) {
         return player.getData(ModAttachments.SHIFT_STATE);
@@ -136,6 +137,7 @@ public final class ShiftServer {
 
         ShiftTimings t = Config.timings();
         List<ShiftEvent> events = s.tick(t);
+        FormAbilities.tick(player, s);
         ShiftTimings.Burst burst = s.burst(t);
         if (burst != null) {
             int tick = s.phaseTick();
@@ -214,6 +216,8 @@ public final class ShiftServer {
         setModifier(player, Attributes.MOVEMENT_SPEED, MOD_SPEED, form.speed(), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         setModifier(player, Attributes.ATTACK_DAMAGE, MOD_ATTACK, form.attack(), AttributeModifier.Operation.ADD_VALUE);
         setModifier(player, Attributes.JUMP_STRENGTH, MOD_JUMP, form.jump(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        // the Sprinter runs straight up single blocks
+        setModifier(player, Attributes.STEP_HEIGHT, MOD_STEP, form == ShiftForms.SPRINTER ? 0.6 : 0, AttributeModifier.Operation.ADD_VALUE);
         float before = player.getMaxHealth();
         setModifier(player, Attributes.MAX_HEALTH, MOD_HEALTH, form.health(), AttributeModifier.Operation.ADD_VALUE);
         float gained = player.getMaxHealth() - before;
@@ -222,11 +226,13 @@ public final class ShiftServer {
     }
 
     static void removeForm(ServerPlayer player) {
+        FormAbilities.clear(player);
         for (var pair : List.of(
                 java.util.Map.entry(Attributes.SCALE, MOD_SCALE),
                 java.util.Map.entry(Attributes.MOVEMENT_SPEED, MOD_SPEED),
                 java.util.Map.entry(Attributes.ATTACK_DAMAGE, MOD_ATTACK),
                 java.util.Map.entry(Attributes.JUMP_STRENGTH, MOD_JUMP),
+                java.util.Map.entry(Attributes.STEP_HEIGHT, MOD_STEP),
                 java.util.Map.entry(Attributes.MAX_HEALTH, MOD_HEALTH))) {
             AttributeInstance instance = player.getAttribute(pair.getKey());
             if (instance != null) instance.removeModifier(pair.getValue());

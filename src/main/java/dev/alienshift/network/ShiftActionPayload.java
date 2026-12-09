@@ -1,6 +1,7 @@
 package dev.alienshift.network;
 
 import dev.alienshift.AlienShift;
+import dev.alienshift.server.FormAbilities;
 import dev.alienshift.server.ShiftServer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -11,7 +12,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Client to server: a key press on the device. The server validates everything. */
 public record ShiftActionPayload(Action action) implements CustomPacketPayload {
-    public enum Action { TOGGLE, NEXT_FORM, PREVIOUS_FORM }
+    public enum Action { TOGGLE, NEXT_FORM, PREVIOUS_FORM, ABILITY }
 
     public static final Type<ShiftActionPayload> TYPE = new Type<>(AlienShift.id("action"));
 
@@ -32,6 +33,7 @@ public record ShiftActionPayload(Action action) implements CustomPacketPayload {
             case TOGGLE -> ShiftServer.toggle(player);
             case NEXT_FORM -> ShiftServer.cycle(player, 1);
             case PREVIOUS_FORM -> ShiftServer.cycle(player, -1);
+            case ABILITY -> FormAbilities.use(player);
         }
     }
 }

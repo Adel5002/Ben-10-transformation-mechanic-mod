@@ -18,6 +18,7 @@ public final class ClientModEvents {
         event.register(ClientKeys.TOGGLE);
         event.register(ClientKeys.NEXT);
         event.register(ClientKeys.PREVIOUS);
+        event.register(ClientKeys.ABILITY);
     }
 
     @SubscribeEvent

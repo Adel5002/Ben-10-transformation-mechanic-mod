@@ -28,15 +28,23 @@ public final class ShiftStateCodecs {
                 ByteBufCodecs.VAR_INT.encode(buf, s.formTicksLeft());
                 ByteBufCodecs.VAR_INT.encode(buf, s.rechargeTicksLeft());
                 ByteBufCodecs.BOOL.encode(buf, s.timedOut());
+                ByteBufCodecs.VAR_INT.encode(buf, s.abilityTicks());
+                ByteBufCodecs.VAR_INT.encode(buf, s.abilityCooldown());
             },
-            buf -> new ShiftState(
+            buf -> decode(buf));
+
+    private static ShiftState decode(ByteBuf buf) {
+        ShiftState s = new ShiftState(
                     ShiftPhase.values()[ByteBufCodecs.VAR_INT.decode(buf)],
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
-                    ByteBufCodecs.BOOL.decode(buf)));
+                    ByteBufCodecs.BOOL.decode(buf));
+        s.setAbility(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf));
+        return s;
+    }
 
     private ShiftStateCodecs() {}
 }

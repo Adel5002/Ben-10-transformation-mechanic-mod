@@ -27,6 +27,7 @@ public final class ClientGameEvents {
         while (ClientKeys.TOGGLE.consumeClick()) send(ShiftActionPayload.Action.TOGGLE);
         while (ClientKeys.NEXT.consumeClick()) send(ShiftActionPayload.Action.NEXT_FORM);
         while (ClientKeys.PREVIOUS.consumeClick()) send(ShiftActionPayload.Action.PREVIOUS_FORM);
+        while (ClientKeys.ABILITY.consumeClick()) send(ShiftActionPayload.Action.ABILITY);
 
         if (mc.isPaused()) return;
         // Predict between server syncs so timers and flashes run smoothly. Every state change resyncs.
@@ -47,7 +48,8 @@ public final class ClientGameEvents {
     static void onFov(ComputeFovModifierEvent event) {
         ShiftState s = ShiftServer.state(event.getPlayer());
         float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
-        event.setNewFovModifier(event.getNewFovModifier() * ShiftFx.fov(s, Config.timings(), partial));
+        event.setNewFovModifier(event.getNewFovModifier() * ShiftFx.fov(s, Config.timings(), partial)
+                * dev.alienshift.client.form.FormDebug.zoom);
     }
 
     @SubscribeEvent

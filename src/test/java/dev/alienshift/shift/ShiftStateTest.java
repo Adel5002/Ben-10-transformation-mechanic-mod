@@ -157,4 +157,32 @@ class ShiftStateTest {
             assertEquals(server.toString(), client.toString());
         }
     }
+
+    @Test
+    void abilityRunsThenCoolsDownOnlyWhileTransformed() {
+        ShiftState idle = new ShiftState();
+        assertFalse(idle.startAbility(8, 50));
+
+        ShiftState s = transformed();
+        assertTrue(s.startAbility(8, 50));
+        assertFalse(s.startAbility(8, 50), "no second start while active");
+        assertTrue(s.abilityActive());
+        run(s, 8);
+        assertFalse(s.abilityActive());
+        assertEquals(50, s.abilityCooldown());
+        assertFalse(s.startAbility(8, 50), "on cooldown");
+        run(s, 50);
+        assertEquals(0, s.abilityCooldown());
+        assertTrue(s.startAbility(8, 50));
+    }
+
+    @Test
+    void revertEndsTheAbility() {
+        ShiftState s = transformed();
+        s.startAbility(8, 50);
+        s.requestRevert(new ArrayList<>());
+        assertFalse(s.abilityActive());
+        assertEquals(0, s.abilityCooldown());
+        assertEquals(s.abilityTicks(), s.copy().abilityTicks());
+    }
 }

@@ -15,5 +15,8 @@ public final class ClientKeys {
     public static final KeyMapping PREVIOUS = new KeyMapping("key.alienshift.previous",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, CATEGORY);
 
+    public static final KeyMapping ABILITY = new KeyMapping("key.alienshift.ability",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+
     private ClientKeys() {}
 }

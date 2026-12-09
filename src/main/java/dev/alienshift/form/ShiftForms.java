@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class ShiftForms {
     public static final ShiftForm BRUTE = new ShiftForm(AlienShift.id("brute"), 0.6, -0.15, 6.0, 10.0, 0.0, 0xD9603B);
-    public static final ShiftForm SPRINTER = new ShiftForm(AlienShift.id("sprinter"), -0.1, 0.8, 1.0, 0.0, 0.3, 0x3BB8D9);
+    public static final ShiftForm SPRINTER = new ShiftForm(AlienShift.id("sprinter"), -0.1, 0.8, 1.0, 0.0, 0.3, 0xFFA028);
     public static final ShiftForm SPROUT = new ShiftForm(AlienShift.id("sprout"), -0.55, 0.2, -0.5, -6.0, 0.15, 0x7BD93B);
 
     private static final List<ShiftForm> ALL = List.of(BRUTE, SPRINTER, SPROUT);

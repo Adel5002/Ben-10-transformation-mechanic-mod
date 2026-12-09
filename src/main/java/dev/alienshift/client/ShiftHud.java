@@ -106,6 +106,12 @@ public final class ShiftHud {
                 int color = s.isWarning(t) ? (lit ? ShiftColors.ALARM : ShiftColors.WHITE) : active.color();
                 g.drawString(font, line, x, y, color | 0xFF000000, true);
                 bar(g, x, y + 11, s.formTicksLeft() / (float) t.formDurationTicks(), color);
+                if (active == ShiftForms.SPRINTER) {
+                    Component ability = s.abilityCooldown() > 0
+                            ? Component.translatable("hud.alienshift.ability_cooldown", (s.abilityCooldown() + 19) / 20)
+                            : Component.translatable("hud.alienshift.ability_ready");
+                    g.drawString(font, ability, x, y + 17, s.abilityCooldown() > 0 ? 0xFF888888 : 0xFF000000 | active.color(), true);
+                }
             }
             case REVERTING -> g.drawString(font, active.displayName(), x, y, ShiftColors.ALARM | 0xFF000000, true);
         }

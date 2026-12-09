@@ -3,12 +3,10 @@
   "form.alienshift.brute": "Громила",
   "form.alienshift.sprinter": "Спринтер",
   "form.alienshift.sprout": "Малыш",
-
   "key.categories.alienshift": "AlienShift",
   "key.alienshift.toggle": "Превращение / возврат",
   "key.alienshift.next": "Следующая форма",
   "key.alienshift.previous": "Предыдущая форма",
-
   "hud.alienshift.ready": "V: превратиться  B/N: выбор",
   "hud.alienshift.recharging": "Перезарядка %s с",
   "message.alienshift.recharging": "Устройство перезаряжается: %s с",
@@ -16,7 +14,6 @@
   "message.alienshift.ready": "Устройство готово",
   "command.alienshift.unknown_form": "Неизвестная форма",
   "command.alienshift.busy": "Устройство занято",
-
   "alienshift.configuration.title": "AlienShift",
   "alienshift.configuration.transformTicks": "Длительность превращения (тики)",
   "alienshift.configuration.cinematicMode": "Кинематографичное превращение",
@@ -26,5 +23,8 @@
   "alienshift.configuration.revertTicks": "Длительность обратного превращения (тики)",
   "alienshift.configuration.rechargeTicks": "Перезарядка после таймаута (тики)",
   "alienshift.configuration.manualRechargeTicks": "Перезарядка после ручного возврата (тики)",
-  "alienshift.configuration.stunTicks": "Оглушение после таймаута (тики)"
+  "alienshift.configuration.stunTicks": "Оглушение после таймаута (тики)",
+  "key.alienshift.ability": "Способность формы",
+  "hud.alienshift.ability_ready": "Способность готова",
+  "hud.alienshift.ability_cooldown": "Способность %s с"
 }
