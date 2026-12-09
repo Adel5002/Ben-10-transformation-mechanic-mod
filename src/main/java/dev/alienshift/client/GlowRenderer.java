@@ -11,58 +11,166 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.alienshift.shift.BurstProfile;
 import dev.alienshift.shift.ShiftColors;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Draws the energy burst as flat glowing shapes on a plane spanned by {@code right} and {@code up}:
- * a soft halo, a white-hot core, rotating light rays and a shockwave ring. The same code draws it in
- * the world (camera-facing billboard, sizes in blocks) and on the HUD (screen plane, sizes in pixels).
+ * Immediate-mode drawing of the burst: soft glows and the shockwave as flat discs on a plane spanned by
+ * {@code right} and {@code up} (camera-facing in the world, the screen on the HUD), and the spikes as
+ * real 3D pyramids in the world.
  */
 public final class GlowRenderer {
-    private static final int SEGMENTS = 48;
-    private static final int RAYS = 12;
-    private static final float[] RAY_LENGTH = {1f, 0.62f, 0.85f, 0.7f, 0.95f, 0.58f, 0.9f, 0.66f, 1f, 0.6f, 0.8f, 0.72f};
+    private static final int SEGMENTS = 40;
+    /** Face brightness of the four spike sides, for a faceted, crystal look. */
+    private static final float[] FACE_SHADE = {1f, 0.8f, 0.66f, 0.88f};
 
-    /** Draws a whole burst frame. {@code scale} converts blocks to plane units. */
-    public static void drawBurst(Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float scale,
-                                 BurstProfile.Frame f, int color, int core) {
-        if (f.intensity() <= 0.001f && f.ringAlpha() <= 0.001f && f.device() <= 0.001f) return;
-        float i = f.intensity();
-
-        // Halo: normal blending so the colour reads strongly even against a bright sky.
-        begin(false);
+    /** Soft light around the character and the shockwave ring. */
+    public static void drawGlowAndRing(Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float bodyRadius,
+                                       BurstProfile.Frame f, int color) {
+        begin(true, false);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        disc(bb, m, c, right, up, f.halo() * scale, lighten(color, 0.35f), 0.95f * i, color, 1.3f);
-        if (f.ring() > 0 && f.ringAlpha() > 0) {
-            float r = f.ring() * scale;
-            ring(bb, m, c, right, up, r, Math.max(0.6f * scale, r * 0.07f), color, 0.7f * f.ringAlpha());
+        if (f.glow() > 0) {
+            disc(bb, m, c, right, up, bodyRadius * (1.6f + f.swell() * 1.5f), ShiftColors.WHITE, 0.55f * f.glow(), color, 1.6f);
         }
-        end(bb);
-
-        // Core and rays: additive, so they burn white-hot.
-        begin(true);
-        bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-        disc(bb, m, c, right, up, f.halo() * scale * 0.7f, color, 0.6f * i, color, 1.5f);
-        if (f.rays() > 0) rays(bb, m, c, right, up, f.rays() * scale, f.core() * scale, f.rotation(), core, 0.75f * i);
-        disc(bb, m, c, right, up, f.core() * scale * 2.2f, core, i, color, 1.6f);
-        disc(bb, m, c, right, up, f.core() * scale, ShiftColors.WHITE, i, core, 1.2f);
+        if (f.ring() > 0 && f.ringAlpha() > 0) {
+            float r = f.ring();
+            ring(bb, m, c, right, up, r, Math.max(0.5f, r * 0.08f), color, 0.8f * f.ringAlpha());
+        }
         end(bb);
     }
 
     /** A small glow, e.g. the device on the wrist. */
     public static void drawSpot(Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float radius, int color, float alpha) {
         if (alpha <= 0.001f) return;
-        begin(true);
+        begin(true, false);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         disc(bb, m, c, right, up, radius, color, alpha, color, 2f);
         disc(bb, m, c, right, up, radius * 0.35f, ShiftColors.WHITE, alpha, color, 1.5f);
         end(bb);
     }
 
+    /**
+     * Spikes around a character: the sharp tip sits on the (swollen) silhouette and points at the
+     * character, the wide base points away. {@code c} is the body centre relative to the camera.
+     *
+     * @param halfWidth  half the body width, in blocks
+     * @param halfHeight half the body height, in blocks
+     * @param minTip     spikes never start closer than this to the centre (first person)
+     */
+    public static void drawSpikes(Matrix4f m, Vec3 c, SpikeField field, BurstProfile.Frame f, float scale,
+                                  float halfWidth, float halfHeight, float minTip, int color) {
+        if (f.spikes() <= 0 || f.spikeAlpha() <= 0.001f) return;
+        begin(false, true);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        double rx = blobRadiusX(halfWidth, f.swell()), ry = blobRadiusY(halfHeight, f.swell());
+        float a = Math.min(1f, f.spikeAlpha());
+        int edge = lerp(ShiftColors.WHITE, color, 0.85f);
+        for (int i = 0; i < SpikeField.COUNT; i++) {
+            float g = f.spikes() <= 1f ? clamp01((f.spikes() - field.delay[i]) / (1f - field.delay[i])) : f.spikes();
+            if (g <= 0) continue;
+            Vec3 d = field.dir[i];
+            // where this direction leaves an ellipsoid hugging the silhouette
+            double surface = 1.0 / Math.sqrt((d.x * d.x + d.z * d.z) / (rx * rx) + (d.y * d.y) / (ry * ry));
+            double tipR = Math.max(minTip, surface * 1.02) + f.spikeOut() * field.length[i];
+            double lenG = g <= 1f ? g : 1f + (g - 1f) * 0.45f;
+            double len = (0.15 + 1.9 * lenG) * field.length[i] * scale;
+            double w = (0.05 + 0.3 * Math.min(g, 1.15f)) * field.width[i] * scale;
+            Vec3 tip = c.add(d.scale(tipR));
+            Vec3 base = tip.add(d.scale(len));
+            Vec3 du = field.u[i].scale(w), dv = field.v[i].scale(w);
+            Vec3[] corners = {base.add(du).add(dv), base.subtract(du).add(dv), base.subtract(du).subtract(dv), base.add(du).subtract(dv)};
+            for (int k = 0; k < 4; k++) {
+                float shade = FACE_SHADE[k];
+                vertex(bb, m, tip, ShiftColors.WHITE, shade, a);
+                vertex(bb, m, corners[k], edge, shade, a);
+                vertex(bb, m, corners[(k + 1) % 4], edge, shade, a);
+            }
+            float capA = a * 0.7f;
+            vertex(bb, m, corners[0], edge, 0.8f, capA);
+            vertex(bb, m, corners[1], edge, 0.8f, capA);
+            vertex(bb, m, corners[2], edge, 0.8f, capA);
+            vertex(bb, m, corners[0], edge, 0.8f, capA);
+            vertex(bb, m, corners[2], edge, 0.8f, capA);
+            vertex(bb, m, corners[3], edge, 0.8f, capA);
+        }
+        end(bb);
+    }
+
+    /** Horizontal radius of the swollen shape: it widens faster than it grows tall, so it rounds off. */
+    public static double blobRadiusX(float halfWidth, float swell) {
+        return halfWidth * (1.05 + swell * 1.8);
+    }
+
+    public static double blobRadiusY(float halfHeight, float swell) {
+        return halfHeight * (1.02 + swell * 0.75);
+    }
+
+    /**
+     * The character's swollen, wobbling shape: a rounded shell grown out of the silhouette. White and
+     * see-through where it faces the camera, tinted at its rim, so it reads as a glowing volume.
+     */
+    public static void drawBlob(Matrix4f m, Vec3 c, BurstProfile.Frame f, float halfWidth, float halfHeight,
+                                float time, int color) {
+        float grow = Math.min(1f, f.swell() / 0.2f);
+        float burstFade = clamp01(1f - (f.swell() - BurstProfile.MAX_SWELL) / 1.2f);
+        float alpha = f.whiteness() * grow * burstFade * (1f - f.fill());
+        if (alpha <= 0.002f) return;
+        double rx = blobRadiusX(halfWidth, f.swell()), ry = blobRadiusY(halfHeight, f.swell());
+        float warp = f.warp();
+        final int rings = 14, slices = 24;
+        Vec3[][] pos = new Vec3[rings + 1][slices + 1];
+        float[][] rim = new float[rings + 1][slices + 1];
+        for (int i = 0; i <= rings; i++) {
+            double phi = Math.PI * i / rings;
+            for (int j = 0; j <= slices; j++) {
+                double theta = Math.PI * 2 * j / slices;
+                Vec3 d = new Vec3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+                double bump = 1 + warp * 0.13 * (Math.sin(3 * theta + time * 0.7) * Math.sin(2 * phi + time * 0.45)
+                        + 0.6 * Math.sin(5 * theta - time * 1.1 + 3 * phi));
+                Vec3 p = c.add(d.x * rx * bump, d.y * ry * bump, d.z * rx * bump);
+                pos[i][j] = p;
+                Vec3 n = new Vec3(d.x / rx, d.y / ry, d.z / rx).normalize();
+                double facing = Math.abs(n.dot(p.normalize()));
+                rim[i][j] = (float) (1 - facing);
+            }
+        }
+        begin(false, true);
+        RenderSystem.depthMask(false);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i < rings; i++) {
+            for (int j = 0; j < slices; j++) {
+                blobVertex(bb, m, pos[i][j], rim[i][j], color, alpha);
+                blobVertex(bb, m, pos[i + 1][j], rim[i + 1][j], color, alpha);
+                blobVertex(bb, m, pos[i + 1][j + 1], rim[i + 1][j + 1], color, alpha);
+                blobVertex(bb, m, pos[i][j], rim[i][j], color, alpha);
+                blobVertex(bb, m, pos[i + 1][j + 1], rim[i + 1][j + 1], color, alpha);
+                blobVertex(bb, m, pos[i][j + 1], rim[i][j + 1], color, alpha);
+            }
+        }
+        end(bb);
+    }
+
+    private static void blobVertex(BufferBuilder bb, Matrix4f m, Vec3 p, float rim, int color, float alpha) {
+        int rgb = lerp(ShiftColors.WHITE, color, Math.min(1f, rim * 1.3f));
+        float a = alpha * (0.18f + 0.6f * rim * rim);
+        bb.addVertex(m, (float) p.x, (float) p.y, (float) p.z)
+                .setColor(ShiftColors.r(rgb), ShiftColors.g(rgb), ShiftColors.b(rgb), clamp01(a));
+    }
+
+    /** Screen-space glow from the body for first person, rising from the bottom of the screen. */
+    public static void drawFirstPersonBody(Matrix4f m, float w, float h, BurstProfile.Frame f, int color) {
+        if (f.whiteness() <= 0.001f) return;
+        begin(false, false);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        Vector3f c = new Vector3f(w * 0.5f, h * 1.05f, 0);
+        disc(bb, m, c, new Vector3f(1, 0, 0), new Vector3f(0, -1, 0), h * (0.7f + 0.6f * f.swell()),
+                ShiftColors.WHITE, 0.95f * f.whiteness(), lerp(ShiftColors.WHITE, color, 0.4f), 1.1f);
+        end(bb);
+    }
+
     // ---- shapes ----
 
-    /** Disc fading from {@code inner} at the centre to transparent {@code outer} at the rim: alpha * (1-r)^power. */
     private static void disc(BufferBuilder bb, Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float radius,
                              int inner, float alpha, int outer, float power) {
         if (radius <= 0) return;
@@ -75,7 +183,6 @@ public final class GlowRenderer {
         }
     }
 
-    /** Thin shockwave ring: transparent, bright at {@code radius}, transparent again. */
     private static void ring(BufferBuilder bb, Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float radius,
                              float width, int color, float alpha) {
         band(bb, m, c, right, up, Math.max(0, radius - width), radius, color, 0f, color, alpha);
@@ -87,39 +194,29 @@ public final class GlowRenderer {
         for (int s = 0; s < SEGMENTS; s++) {
             double t0 = s * Math.PI * 2 / SEGMENTS, t1 = (s + 1) * Math.PI * 2 / SEGMENTS;
             float x0 = (float) Math.cos(t0), y0 = (float) Math.sin(t0), x1 = (float) Math.cos(t1), y1 = (float) Math.sin(t1);
-            vertex(bb, m, c, right, up, x0 * r0, y0 * r0, c0, a0);
-            vertex(bb, m, c, right, up, x0 * r1, y0 * r1, c1, a1);
-            vertex(bb, m, c, right, up, x1 * r1, y1 * r1, c1, a1);
-            vertex(bb, m, c, right, up, x0 * r0, y0 * r0, c0, a0);
-            vertex(bb, m, c, right, up, x1 * r1, y1 * r1, c1, a1);
-            vertex(bb, m, c, right, up, x1 * r0, y1 * r0, c0, a0);
+            flat(bb, m, c, right, up, x0 * r0, y0 * r0, c0, a0);
+            flat(bb, m, c, right, up, x0 * r1, y0 * r1, c1, a1);
+            flat(bb, m, c, right, up, x1 * r1, y1 * r1, c1, a1);
+            flat(bb, m, c, right, up, x0 * r0, y0 * r0, c0, a0);
+            flat(bb, m, c, right, up, x1 * r1, y1 * r1, c1, a1);
+            flat(bb, m, c, right, up, x1 * r0, y1 * r0, c0, a0);
         }
     }
 
-    private static void rays(BufferBuilder bb, Matrix4f m, Vector3f c, Vector3f right, Vector3f up, float length,
-                             float base, float rotation, int color, float alpha) {
-        for (int i = 0; i < RAYS; i++) {
-            double a = rotation + i * Math.PI * 2 / RAYS;
-            double half = 0.09;
-            float len = length * RAY_LENGTH[i];
-            float bx0 = (float) Math.cos(a - half) * base, by0 = (float) Math.sin(a - half) * base;
-            float bx1 = (float) Math.cos(a + half) * base, by1 = (float) Math.sin(a + half) * base;
-            float tx = (float) Math.cos(a) * len, ty = (float) Math.sin(a) * len;
-            vertex(bb, m, c, right, up, bx0, by0, color, alpha);
-            vertex(bb, m, c, right, up, tx, ty, color, 0f);
-            vertex(bb, m, c, right, up, bx1, by1, color, alpha);
-        }
-    }
-
-    private static void vertex(BufferBuilder bb, Matrix4f m, Vector3f c, Vector3f right, Vector3f up,
-                               float x, float y, int rgb, float a) {
+    private static void flat(BufferBuilder bb, Matrix4f m, Vector3f c, Vector3f right, Vector3f up,
+                             float x, float y, int rgb, float a) {
         bb.addVertex(m, c.x + right.x * x + up.x * y, c.y + right.y * x + up.y * y, c.z + right.z * x + up.z * y)
-                .setColor(ShiftColors.r(rgb), ShiftColors.g(rgb), ShiftColors.b(rgb), Math.max(0f, Math.min(1f, a)));
+                .setColor(ShiftColors.r(rgb), ShiftColors.g(rgb), ShiftColors.b(rgb), clamp01(a));
+    }
+
+    private static void vertex(BufferBuilder bb, Matrix4f m, Vec3 p, int rgb, float shade, float a) {
+        bb.addVertex(m, (float) p.x, (float) p.y, (float) p.z)
+                .setColor(ShiftColors.r(rgb) * shade, ShiftColors.g(rgb) * shade, ShiftColors.b(rgb) * shade, clamp01(a));
     }
 
     // ---- render state ----
 
-    private static void begin(boolean additive) {
+    private static void begin(boolean additive, boolean depth) {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend();
         if (additive) {
@@ -127,8 +224,13 @@ public final class GlowRenderer {
         } else {
             RenderSystem.defaultBlendFunc();
         }
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
+        if (depth) {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+        } else {
+            RenderSystem.disableDepthTest();
+            RenderSystem.depthMask(false);
+        }
         RenderSystem.disableCull();
     }
 
@@ -142,15 +244,15 @@ public final class GlowRenderer {
         RenderSystem.enableCull();
     }
 
-    private static int lighten(int rgb, float t) {
-        return lerp(rgb, ShiftColors.WHITE, t);
-    }
-
-    private static int lerp(int a, int b, float t) {
+    static int lerp(int a, int b, float t) {
         int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
         int g = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
         int bl = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
         return (r << 16) | (g << 8) | bl;
+    }
+
+    private static float clamp01(float v) {
+        return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
     private GlowRenderer() {}

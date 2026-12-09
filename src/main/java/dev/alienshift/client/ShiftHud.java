@@ -52,8 +52,7 @@ public final class ShiftHud {
         if (f == BurstProfile.Frame.NONE) return;
         int color = ShiftColors.burst(s);
         if (firstPerson) {
-            GlowRenderer.drawBurst(m, new Vector3f(w * 0.5f, h * 0.82f, 0), right, up, h / 4.5f, f,
-                    color, ShiftColors.burstCore(s));
+            GlowRenderer.drawFirstPersonBody(m, w, h, f, color);
         }
         if (f.fill() > 0.001f) {
             g.fill(0, 0, w, h, (Math.round(Math.min(1f, f.fill()) * 255) << 24) | color);

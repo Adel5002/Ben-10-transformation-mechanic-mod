@@ -18,7 +18,7 @@ public record ShiftTimings(
         int rechargeTicks,
         int manualRechargeTicks) {
 
-    public static final ShiftTimings DEFAULT = new ShiftTimings(50, 20 * 60 * 5, 200, 60, 36, 20 * 60, 20 * 15);
+    public static final ShiftTimings DEFAULT = new ShiftTimings(50, 20 * 60 * 5, 200, 60, 46, 20 * 60, 20 * 15);
 
     public ShiftTimings {
         if (transformTicks < 10) throw new IllegalArgumentException("transformTicks < 10");
@@ -36,7 +36,7 @@ public record ShiftTimings(
 
     public Burst revert() {
         int n = revertTicks;
-        return new Burst(n, at(n, 0.28f), at(n, 0.56f), at(n, 0.75f), at(n, 0.78f), at(n, 0.83f));
+        return new Burst(n, at(n, 0.22f), at(n, 0.62f), at(n, 0.78f), at(n, 0.80f), at(n, 0.85f));
     }
 
     /** Beep interval for the given remaining form time, or 0 when not warning yet. */

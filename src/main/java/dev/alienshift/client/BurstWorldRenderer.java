@@ -20,7 +20,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Draws every player's burst and device glow in the world, as camera-facing billboards. */
+/** Draws every player's device glow, burst glow and shockwave (billboards) and spikes (3D) in the world. */
 @EventBusSubscriber(modid = AlienShift.MOD_ID, value = Dist.CLIENT)
 public final class BurstWorldRenderer {
     @SubscribeEvent
@@ -51,10 +51,22 @@ public final class BurstWorldRenderer {
             }
 
             BurstProfile.Frame f = ShiftFx.frame(s, t, partial);
-            if (f == BurstProfile.Frame.NONE || self) continue;
-            Vec3 c = pos.add(0, player.getBbHeight() * 0.55, 0).subtract(cam);
-            GlowRenderer.drawBurst(m, new Vector3f((float) c.x, (float) c.y, (float) c.z), right, up, 1f, f,
-                    ShiftColors.burst(s), ShiftColors.burstCore(s));
+            if (f == BurstProfile.Frame.NONE) continue;
+            int color = ShiftColors.burst(s);
+            float scale = player.getScale();
+            Vec3 centre = pos.add(0, player.getBbHeight() * 0.5, 0).subtract(cam);
+            if (!self) {
+                GlowRenderer.drawGlowAndRing(m, new Vector3f((float) centre.x, (float) centre.y, (float) centre.z),
+                        right, up, 0.6f * scale, f, color);
+            }
+            // From inside, the spikes surround the camera and point at you.
+            float halfWidth = self ? 0.9f : 0.45f * scale;
+            float halfHeight = self ? 1.3f : player.getBbHeight() * 0.5f;
+            if (!self) {
+                GlowRenderer.drawBlob(m, centre, f, halfWidth, halfHeight, player.tickCount + partial, color);
+            }
+            GlowRenderer.drawSpikes(m, centre, SpikeField.of(player.getId()), f, scale, halfWidth, halfHeight,
+                    self ? 1.1f : 0f, color);
         }
     }
 

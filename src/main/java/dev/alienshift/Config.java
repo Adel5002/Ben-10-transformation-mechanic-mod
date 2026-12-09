@@ -32,7 +32,7 @@ public final class Config {
 
     public static final ModConfigSpec.IntValue REVERT_TICKS = BUILDER
             .comment("Length of the revert sequence (device blink, burst, flood), in ticks.")
-            .defineInRange("revertTicks", 36, 10, 100);
+            .defineInRange("revertTicks", 46, 10, 100);
 
     public static final ModConfigSpec.IntValue RECHARGE_TICKS = BUILDER
             .comment("Device recharge time after timing out, in ticks.")

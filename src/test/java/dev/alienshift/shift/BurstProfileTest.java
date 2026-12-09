@@ -7,39 +7,53 @@ import org.junit.jupiter.api.Test;
 class BurstProfileTest {
     private static final ShiftTimings T = ShiftTimings.DEFAULT;
 
+    private static BurstProfile.Frame at(ShiftTimings.Burst b, float tick) {
+        return BurstProfile.sample(b, tick, false);
+    }
+
     @Test
     void screenIsNotFloodedUntilTheBurst() {
         ShiftTimings.Burst b = T.transform();
         for (float t = 0; t < b.burst(); t += 0.25f) {
-            assertTrue(BurstProfile.sample(b, t, false).fill() <= 0.12f + 1e-4f, "t=" + t);
+            assertTrue(at(b, t).fill() <= 0.1f + 1e-4f, "t=" + t);
         }
     }
 
     @Test
-    void glowGrowsFromTheCentreBeforeTheBurst() {
+    void characterWhitensBeforeItSwellsAndSpikesAppearSmallFirst() {
         ShiftTimings.Burst b = T.transform();
-        float early = BurstProfile.sample(b, b.chargeStart() + 1, false).halo();
-        float late = BurstProfile.sample(b, b.burst() - 4, false).halo();
-        assertTrue(late > early * 3, early + " -> " + late);
+        float span = b.burst() - b.chargeStart();
+        BurstProfile.Frame early = at(b, b.chargeStart() + 0.2f * span);
+        assertTrue(early.whiteness() > 0.5f);
+        assertEquals(0f, early.swell(), 1e-4f);
+        assertEquals(0f, early.spikes(), 1e-4f);
+
+        BurstProfile.Frame mid = at(b, b.chargeStart() + 0.5f * span);
+        BurstProfile.Frame late = at(b, b.burst() - 0.5f);
+        assertEquals(1f, mid.whiteness(), 1e-4f);
+        assertTrue(mid.spikes() > 0f && mid.spikes() < 0.5f, "spikes start small: " + mid.spikes());
+        assertTrue(late.spikes() > 0.9f, "spikes grow: " + late.spikes());
+        assertTrue(late.swell() > mid.swell());
     }
 
     @Test
     void screenIsFullyCoveredWhenTheFormIsSwapped() {
         for (ShiftTimings.Burst b : new ShiftTimings.Burst[] {T.transform(), T.revert()}) {
-            assertEquals(1f, BurstProfile.sample(b, b.swap(), false).fill(), 0.02f, b.toString());
+            assertEquals(1f, at(b, b.swap()).fill(), 0.02f, b.toString());
         }
     }
 
     @Test
-    void burstTearsOutwardAndFadesToNothing() {
+    void burstThrowsSpikesOutwardThenEverythingFades() {
         ShiftTimings.Burst b = T.transform();
-        BurstProfile.Frame atBurst = BurstProfile.sample(b, b.burst(), false);
-        BurstProfile.Frame peak = BurstProfile.sample(b, b.fillPeak(), false);
-        assertTrue(peak.halo() > 15f);
+        BurstProfile.Frame atBurst = at(b, b.burst());
+        BurstProfile.Frame peak = at(b, b.fillPeak());
+        assertTrue(peak.spikeOut() > atBurst.spikeOut());
         assertTrue(peak.ring() > atBurst.ring());
-        BurstProfile.Frame end = BurstProfile.sample(b, b.length(), false);
+        BurstProfile.Frame end = at(b, b.length());
         assertEquals(0f, end.fill(), 1e-4f);
-        assertEquals(0f, end.halo(), 1e-4f);
+        assertEquals(0f, end.whiteness(), 1e-4f);
+        assertEquals(0f, end.spikeAlpha(), 1e-4f);
     }
 
     @Test
