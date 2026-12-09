@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+out/
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+# Runs
+run/
+runs/
+run-data/
+# OS
+.DS_Store
+Thumbs.db
+# Reference footage never goes in the repo
+*.mp4
+*.webm
+*.mkv

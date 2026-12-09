@@ -1,0 +1,9 @@
+{
+  "alienshift.configuration.title": "AlienShift",
+  "alienshift.configuration.transformTicks": "Длительность превращения (тики)",
+  "alienshift.configuration.cinematicMode": "Кинематографичное превращение",
+  "alienshift.configuration.formDurationTicks": "Время в форме (тики)",
+  "alienshift.configuration.warningTicks": "Предупреждение о конце (тики)",
+  "alienshift.configuration.revertTicks": "Длительность обратного превращения (тики)",
+  "alienshift.configuration.rechargeTicks": "Перезарядка (тики)"
+}

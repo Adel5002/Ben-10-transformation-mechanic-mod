@@ -1,0 +1,9 @@
+{
+  "alienshift.configuration.title": "AlienShift",
+  "alienshift.configuration.transformTicks": "Transformation length (ticks)",
+  "alienshift.configuration.cinematicMode": "Cinematic transformation",
+  "alienshift.configuration.formDurationTicks": "Form duration (ticks)",
+  "alienshift.configuration.warningTicks": "Timeout warning (ticks)",
+  "alienshift.configuration.revertTicks": "Revert length (ticks)",
+  "alienshift.configuration.rechargeTicks": "Recharge time (ticks)"
+}
