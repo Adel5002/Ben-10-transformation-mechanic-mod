@@ -1,9 +1,30 @@
 {
+  "item.alienshift.shift_device": "Shift Device",
+  "form.alienshift.brute": "Brute",
+  "form.alienshift.sprinter": "Sprinter",
+  "form.alienshift.sprout": "Sprout",
+
+  "key.categories.alienshift": "AlienShift",
+  "key.alienshift.toggle": "Transform / revert",
+  "key.alienshift.next": "Next form",
+  "key.alienshift.previous": "Previous form",
+
+  "hud.alienshift.ready": "V: transform  B/N: pick",
+  "hud.alienshift.recharging": "Recharging %ss",
+  "message.alienshift.recharging": "The device is recharging: %ss",
+  "message.alienshift.timed_out": "The device timed out!",
+  "message.alienshift.ready": "The device is ready",
+  "command.alienshift.unknown_form": "Unknown form",
+  "command.alienshift.busy": "The device is busy",
+
   "alienshift.configuration.title": "AlienShift",
   "alienshift.configuration.transformTicks": "Transformation length (ticks)",
   "alienshift.configuration.cinematicMode": "Cinematic transformation",
   "alienshift.configuration.formDurationTicks": "Form duration (ticks)",
   "alienshift.configuration.warningTicks": "Timeout warning (ticks)",
+  "alienshift.configuration.fastWarningTicks": "Fast warning (ticks)",
   "alienshift.configuration.revertTicks": "Revert length (ticks)",
-  "alienshift.configuration.rechargeTicks": "Recharge time (ticks)"
+  "alienshift.configuration.rechargeTicks": "Recharge after timeout (ticks)",
+  "alienshift.configuration.manualRechargeTicks": "Recharge after manual revert (ticks)",
+  "alienshift.configuration.stunTicks": "Daze after timeout (ticks)"
 }

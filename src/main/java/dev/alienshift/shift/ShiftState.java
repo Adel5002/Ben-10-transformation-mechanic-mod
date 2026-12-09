@@ -1,0 +1,202 @@
+package dev.alienshift.shift;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Per-player transformation state machine. Plain Java with no game dependencies, so it can run
+ * identically on the server (authoritative) and on the client (smooth local prediction between syncs),
+ * and be unit tested.
+ */
+public final class ShiftState {
+    private ShiftPhase phase = ShiftPhase.IDLE;
+    private String formId = "";
+    private int selected;
+    private int phaseTick;
+    private int formTicksLeft;
+    private int rechargeTicksLeft;
+    private boolean timedOut;
+
+    public ShiftState() {}
+
+    public ShiftState(ShiftPhase phase, String formId, int selected, int phaseTick,
+                      int formTicksLeft, int rechargeTicksLeft, boolean timedOut) {
+        this.phase = Objects.requireNonNull(phase);
+        this.formId = Objects.requireNonNull(formId);
+        this.selected = selected;
+        this.phaseTick = phaseTick;
+        this.formTicksLeft = formTicksLeft;
+        this.rechargeTicksLeft = rechargeTicksLeft;
+        this.timedOut = timedOut;
+    }
+
+    public ShiftState copy() {
+        return new ShiftState(phase, formId, selected, phaseTick, formTicksLeft, rechargeTicksLeft, timedOut);
+    }
+
+    public void copyFrom(ShiftState other) {
+        phase = other.phase;
+        formId = other.formId;
+        selected = other.selected;
+        phaseTick = other.phaseTick;
+        formTicksLeft = other.formTicksLeft;
+        rechargeTicksLeft = other.rechargeTicksLeft;
+        timedOut = other.timedOut;
+    }
+
+    // ---- queries ----
+
+    public ShiftPhase phase() { return phase; }
+    public String formId() { return formId; }
+    public int selected() { return selected; }
+    public int phaseTick() { return phaseTick; }
+    public int formTicksLeft() { return formTicksLeft; }
+    public int rechargeTicksLeft() { return rechargeTicksLeft; }
+    public boolean timedOut() { return timedOut; }
+
+    public boolean hasForm() {
+        return !formId.isEmpty();
+    }
+
+    public boolean canTransform() {
+        return phase == ShiftPhase.IDLE && rechargeTicksLeft <= 0;
+    }
+
+    public boolean canRevert() {
+        return phase == ShiftPhase.TRANSFORMED;
+    }
+
+    /** True while the form should be blinking a warning. */
+    public boolean isWarning(ShiftTimings t) {
+        return phase == ShiftPhase.TRANSFORMED && formTicksLeft <= t.warningTicks();
+    }
+
+    /** 0 before the morph, rising to 1 when the body change is done; 1 while transformed. */
+    public float morphProgress(ShiftTimings t) {
+        return switch (phase) {
+            case IDLE -> 0f;
+            case TRANSFORMED -> 1f;
+            case REVERTING -> phaseTick < t.revertSwapTick() ? 1f : 0f;
+            case TRANSFORMING -> {
+                float start = t.morphStartTick();
+                float end = t.emblemFlashTick();
+                yield clamp01((phaseTick - start) / (end - start));
+            }
+        };
+    }
+
+    // ---- actions ----
+
+    public void select(int index, int formCount) {
+        if (formCount <= 0) return;
+        selected = Math.floorMod(index, formCount);
+    }
+
+    public void cycle(int direction, int formCount) {
+        select(selected + Integer.signum(direction), formCount);
+    }
+
+    /** Starts the transformation into {@code form}. Returns false if the device is busy or recharging. */
+    public boolean startTransform(String form, List<ShiftEvent> out) {
+        if (!canTransform() || form == null || form.isEmpty()) return false;
+        phase = ShiftPhase.TRANSFORMING;
+        formId = form;
+        phaseTick = 0;
+        timedOut = false;
+        out.add(ShiftEvent.TRANSFORM_STARTED);
+        return true;
+    }
+
+    /** Manual revert. Returns false unless fully transformed. */
+    public boolean requestRevert(List<ShiftEvent> out) {
+        if (!canRevert()) return false;
+        beginRevert(false, out);
+        return true;
+    }
+
+    /** Debug/command helper: sets the remaining form time. */
+    public void setFormTicksLeft(int ticks) {
+        if (phase == ShiftPhase.TRANSFORMED) formTicksLeft = Math.max(1, ticks);
+    }
+
+    public void clearRecharge(List<ShiftEvent> out) {
+        if (rechargeTicksLeft > 0) {
+            rechargeTicksLeft = 0;
+            out.add(ShiftEvent.RECHARGED);
+        }
+    }
+
+    /** Ends any form immediately with no sequence (death, dimension edge cases, admin reset). */
+    public void forceReset() {
+        phase = ShiftPhase.IDLE;
+        formId = "";
+        phaseTick = 0;
+        formTicksLeft = 0;
+        timedOut = false;
+    }
+
+    // ---- tick ----
+
+    public List<ShiftEvent> tick(ShiftTimings t) {
+        List<ShiftEvent> out = new ArrayList<>(2);
+        switch (phase) {
+            case IDLE -> {
+                if (rechargeTicksLeft > 0 && --rechargeTicksLeft == 0) out.add(ShiftEvent.RECHARGED);
+            }
+            case TRANSFORMING -> {
+                phaseTick++;
+                if (phaseTick == t.activationFlashTick()) out.add(ShiftEvent.ACTIVATION_FLASH);
+                if (phaseTick == t.morphStartTick()) out.add(ShiftEvent.MORPH_STARTED);
+                if (phaseTick == t.emblemFlashTick()) out.add(ShiftEvent.EMBLEM_FLASH);
+                if (phaseTick >= t.transformTicks()) {
+                    phase = ShiftPhase.TRANSFORMED;
+                    phaseTick = 0;
+                    formTicksLeft = t.formDurationTicks();
+                    out.add(ShiftEvent.TRANSFORM_COMPLETED);
+                }
+            }
+            case TRANSFORMED -> {
+                phaseTick++;
+                formTicksLeft--;
+                if (formTicksLeft <= 0) {
+                    beginRevert(true, out);
+                } else {
+                    int interval = t.beepInterval(formTicksLeft);
+                    if (interval > 0 && formTicksLeft % interval == 0) out.add(ShiftEvent.WARNING_BEEP);
+                }
+            }
+            case REVERTING -> {
+                phaseTick++;
+                if (phaseTick == t.revertSwapTick()) out.add(ShiftEvent.FORM_REMOVED);
+                if (phaseTick >= t.revertTicks()) {
+                    rechargeTicksLeft = timedOut ? t.rechargeTicks() : t.manualRechargeTicks();
+                    phase = ShiftPhase.IDLE;
+                    formId = "";
+                    phaseTick = 0;
+                    formTicksLeft = 0;
+                    out.add(ShiftEvent.REVERT_COMPLETED);
+                }
+            }
+        }
+        return out;
+    }
+
+    private void beginRevert(boolean timeout, List<ShiftEvent> out) {
+        phase = ShiftPhase.REVERTING;
+        phaseTick = 0;
+        formTicksLeft = 0;
+        timedOut = timeout;
+        out.add(ShiftEvent.REVERT_STARTED);
+    }
+
+    private static float clamp01(float v) {
+        return v < 0f ? 0f : (v > 1f ? 1f : v);
+    }
+
+    @Override
+    public String toString() {
+        return "ShiftState{" + phase + ", form=" + formId + ", sel=" + selected + ", t=" + phaseTick
+                + ", left=" + formTicksLeft + ", recharge=" + rechargeTicksLeft + ", timedOut=" + timedOut + '}';
+    }
+}
