@@ -136,13 +136,16 @@ public final class ShiftServer {
 
         ShiftTimings t = Config.timings();
         List<ShiftEvent> events = s.tick(t);
-        if (s.phase() == ShiftPhase.TRANSFORMING) {
-            form(s).ifPresent(f -> {
-                applyScale(player, f, s.morphProgress(t));
-                if (s.phaseTick() >= t.morphStartTick() && s.phaseTick() < t.emblemFlashTick()) {
-                    spiral(player, f, s, t);
-                }
-            });
+        ShiftTimings.Burst burst = s.burst(t);
+        if (burst != null) {
+            int tick = s.phaseTick();
+            if (s.phase() == ShiftPhase.REVERTING && tick < burst.chargeStart() && tick % 4 == 0) {
+                // the device blinks and beeps fast before the revert burst
+                sound(player, SoundEvents.NOTE_BLOCK_PLING.value(), 0.6f, 2.0f);
+            }
+            if (tick >= burst.chargeStart() && tick < burst.burst()) {
+                accretion(player, s, (tick - burst.chargeStart()) / (float) (burst.burst() - burst.chargeStart()));
+            }
         }
         handle(player, s, events);
     }
@@ -163,38 +166,29 @@ public final class ShiftServer {
         int formColor = form.map(ShiftForm::color).orElse(ShiftColors.ENERGY);
         Vec3 wrist = wrist(player);
         Vec3 chest = player.position().add(0, player.getBbHeight() * 0.6, 0);
+        int color = ShiftColors.burst(s);
         switch (event) {
             case TRANSFORM_STARTED -> {
                 sound(player, SoundEvents.BEACON_ACTIVATE, 0.8f, 1.6f);
-                particles(level, dust(ShiftColors.ENERGY, 1.0f), wrist, 12, 0.05, 0.02);
+                particles(level, dust(ShiftColors.ENERGY, 0.8f), wrist, 8, 0.05, 0.02);
             }
-            case ACTIVATION_FLASH -> {
-                sound(player, SoundEvents.ILLUSIONER_CAST_SPELL, 1.0f, 1.3f);
-                particles(level, dust(ShiftColors.ENERGY, 1.6f), wrist, 50, 0.35, 0.1);
-                particles(level, ParticleTypes.END_ROD, wrist, 14, 0.1, 0.12);
+            case CHARGE_STARTED -> sound(player, SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.9f, s.phase() == ShiftPhase.REVERTING ? 0.7f : 1.1f);
+            case BURST -> {
+                sound(player, SoundEvents.WARDEN_SONIC_BOOM, 0.9f, s.phase() == ShiftPhase.REVERTING ? 0.8f : 1.3f);
+                sound(player, SoundEvents.GENERIC_EXPLODE, 0.5f, 1.7f);
+                burstParticles(level, chest, color);
             }
-            case MORPH_STARTED -> sound(player, SoundEvents.BEACON_POWER_SELECT, 0.9f, 0.7f);
-            case EMBLEM_FLASH -> {
-                sound(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.8f);
-                particles(level, ParticleTypes.FLASH, chest, 1, 0, 0);
-                particles(level, ParticleTypes.END_ROD, chest, 30, 0.4, 0.2);
-            }
+            case FORM_APPLIED -> form.ifPresent(f -> applyForm(player, f));
             case TRANSFORM_COMPLETED -> {
-                form.ifPresent(f -> applyForm(player, f));
-                sound(player, SoundEvents.FIREWORK_ROCKET_BLAST, 1.0f, 0.7f);
-                ring(level, player, dust(formColor, 1.4f), 1.2);
+                sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
+                ring(level, player, dust(formColor, 1.2f), 1.0);
             }
             case WARNING_BEEP -> {
                 sound(player, SoundEvents.NOTE_BLOCK_PLING.value(), 0.7f, 2.0f);
-                particles(level, dust(ShiftColors.ALARM, 0.8f), chest, 4, 0.15, 0.0);
+                particles(level, dust(ShiftColors.ALARM, 0.6f), wrist, 3, 0.05, 0.0);
             }
             case REVERT_STARTED -> sound(player, SoundEvents.BEACON_DEACTIVATE, 1.0f, s.timedOut() ? 1.0f : 1.4f);
-            case FORM_REMOVED -> {
-                removeForm(player);
-                int c = s.timedOut() ? ShiftColors.ALARM : ShiftColors.ENERGY;
-                particles(level, dust(c, 1.6f), chest, 60, 0.5, 0.05);
-                sound(player, SoundEvents.FIRE_EXTINGUISH, 0.6f, 1.4f);
-            }
+            case FORM_REMOVED -> removeForm(player);
             case REVERT_COMPLETED -> {
                 if (s.timedOut()) {
                     int stun = Config.stunTicks();
@@ -215,12 +209,8 @@ public final class ShiftServer {
 
     // ---- attributes ----
 
-    private static void applyScale(ServerPlayer player, ShiftForm form, float progress) {
-        setModifier(player, Attributes.SCALE, MOD_SCALE, form.scale() * progress, AttributeModifier.Operation.ADD_VALUE);
-    }
-
     static void applyForm(ServerPlayer player, ShiftForm form) {
-        applyScale(player, form, 1f);
+        setModifier(player, Attributes.SCALE, MOD_SCALE, form.scale(), AttributeModifier.Operation.ADD_VALUE);
         setModifier(player, Attributes.MOVEMENT_SPEED, MOD_SPEED, form.speed(), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         setModifier(player, Attributes.ATTACK_DAMAGE, MOD_ATTACK, form.attack(), AttributeModifier.Operation.ADD_VALUE);
         setModifier(player, Attributes.JUMP_STRENGTH, MOD_JUMP, form.jump(), AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -312,17 +302,28 @@ public final class ShiftServer {
         return player.position().add(side).add(look.scale(0.3)).add(0, player.getBbHeight() * 0.55, 0);
     }
 
-    private static void spiral(ServerPlayer player, ShiftForm form, ShiftState s, ShiftTimings t) {
+    /** Sparks drawn in toward the centre of the body while the energy gathers. */
+    private static void accretion(ServerPlayer player, ShiftState s, float charge) {
         ServerLevel level = player.serverLevel();
-        float progress = s.morphProgress(t);
-        double radius = 0.4 + player.getBbWidth() * 0.6;
-        double y = player.getY() + player.getBbHeight() * progress;
-        for (int arm = 0; arm < 2; arm++) {
-            double angle = s.phaseTick() * 0.7 + arm * Math.PI;
-            double x = player.getX() + Math.cos(angle) * radius;
-            double z = player.getZ() + Math.sin(angle) * radius;
-            level.sendParticles(dust(arm == 0 ? ShiftColors.ENERGY : form.color(), 1.2f), x, y, z, 2, 0.02, 0.05, 0.02, 0);
+        Vec3 c = player.position().add(0, player.getBbHeight() * 0.55, 0);
+        int color = ShiftColors.burst(s);
+        int count = 2 + Math.round(charge * 4);
+        for (int i = 0; i < count; i++) {
+            double yaw = player.getRandom().nextDouble() * Math.PI * 2;
+            double pitch = (player.getRandom().nextDouble() - 0.5) * Math.PI;
+            double r = 1.6 + player.getRandom().nextDouble() * 1.4;
+            Vec3 dir = new Vec3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
+            Vec3 from = c.add(dir.scale(r));
+            // count 0: the offset is the velocity
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, from.x, from.y, from.z, 0, -dir.x, -dir.y, -dir.z, r * 0.25);
+            if (player.getRandom().nextInt(3) == 0) level.sendParticles(dust(color, 0.6f), from.x, from.y, from.z, 1, 0, 0, 0, 0);
         }
+    }
+
+    private static void burstParticles(ServerLevel level, Vec3 c, int color) {
+        level.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 25, 0.2, 0.2, 0.2, 0.5);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 60, 0.3, 0.3, 0.3, 1.2);
+        level.sendParticles(dust(color, 0.8f), c.x, c.y, c.z, 30, 1.0, 0.8, 1.0, 0.1);
     }
 
     private static void ring(ServerLevel level, Player player, ParticleOptions particle, double radius) {

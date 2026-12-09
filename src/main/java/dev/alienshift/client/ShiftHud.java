@@ -14,6 +14,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import dev.alienshift.shift.BurstProfile;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Screen flash layer and the device panel (form, timer, warning, recharge). */
 public final class ShiftHud {
@@ -21,14 +24,40 @@ public final class ShiftHud {
     private static final int PANEL_Y = 6;
     private static final int BAR_W = 90;
 
+    /**
+     * Local player's burst as seen from inside it: in first person the glow rises from the body at the
+     * bottom of the screen; in any view the screen floods with colour after the burst.
+     */
     public static void renderFlash(GuiGraphics g, DeltaTracker delta) {
-        LocalPlayer player = Minecraft.getInstance().player;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
         if (player == null) return;
         ShiftState s = ShiftServer.state(player);
-        ShiftFx.Flash flash = ShiftFx.flash(s, Config.timings(), delta.getGameTimeDeltaPartialTick(false));
-        if (flash.alpha() <= 0.001f) return;
-        int a = Math.round(flash.alpha() * 255);
-        g.fill(0, 0, g.guiWidth(), g.guiHeight(), (a << 24) | flash.rgb());
+        if (s.phase() == ShiftPhase.IDLE) return;
+        ShiftTimings t = Config.timings();
+        float partial = delta.getGameTimeDeltaPartialTick(false);
+        int w = g.guiWidth(), h = g.guiHeight();
+        g.flush();
+        Matrix4f m = g.pose().last().pose();
+        Vector3f right = new Vector3f(1, 0, 0), up = new Vector3f(0, -1, 0);
+
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        float glow = ShiftFx.deviceGlow(s, t, partial);
+        if (firstPerson && glow > 0) {
+            // the device on the right wrist, just off the bottom-right of the view
+            GlowRenderer.drawSpot(m, new Vector3f(w * 0.78f, h * 0.92f, 0), right, up, h * 0.22f, ShiftFx.deviceColor(s), glow);
+        }
+
+        BurstProfile.Frame f = ShiftFx.frame(s, t, partial);
+        if (f == BurstProfile.Frame.NONE) return;
+        int color = ShiftColors.burst(s);
+        if (firstPerson) {
+            GlowRenderer.drawBurst(m, new Vector3f(w * 0.5f, h * 0.82f, 0), right, up, h / 4.5f, f,
+                    color, ShiftColors.burstCore(s));
+        }
+        if (f.fill() > 0.001f) {
+            g.fill(0, 0, w, h, (Math.round(Math.min(1f, f.fill()) * 255) << 24) | color);
+        }
     }
 
     public static void renderPanel(GuiGraphics g, DeltaTracker delta) {

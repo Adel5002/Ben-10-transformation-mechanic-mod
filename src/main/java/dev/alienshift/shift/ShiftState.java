@@ -72,17 +72,22 @@ public final class ShiftState {
         return phase == ShiftPhase.TRANSFORMED && formTicksLeft <= t.warningTicks();
     }
 
-    /** 0 before the morph, rising to 1 when the body change is done; 1 while transformed. */
-    public float morphProgress(ShiftTimings t) {
+    /** Whether the form (rather than the human) is what everyone sees right now. */
+    public boolean formShown(ShiftTimings t) {
         return switch (phase) {
-            case IDLE -> 0f;
-            case TRANSFORMED -> 1f;
-            case REVERTING -> phaseTick < t.revertSwapTick() ? 1f : 0f;
-            case TRANSFORMING -> {
-                float start = t.morphStartTick();
-                float end = t.emblemFlashTick();
-                yield clamp01((phaseTick - start) / (end - start));
-            }
+            case IDLE -> false;
+            case TRANSFORMED -> true;
+            case TRANSFORMING -> phaseTick >= t.transform().swap();
+            case REVERTING -> phaseTick < t.revert().swap();
+        };
+    }
+
+    /** The burst timeline of the current phase, or null when no sequence is playing. */
+    public ShiftTimings.Burst burst(ShiftTimings t) {
+        return switch (phase) {
+            case TRANSFORMING -> t.transform();
+            case REVERTING -> t.revert();
+            default -> null;
         };
     }
 
@@ -145,11 +150,12 @@ public final class ShiftState {
                 if (rechargeTicksLeft > 0 && --rechargeTicksLeft == 0) out.add(ShiftEvent.RECHARGED);
             }
             case TRANSFORMING -> {
+                ShiftTimings.Burst b = t.transform();
                 phaseTick++;
-                if (phaseTick == t.activationFlashTick()) out.add(ShiftEvent.ACTIVATION_FLASH);
-                if (phaseTick == t.morphStartTick()) out.add(ShiftEvent.MORPH_STARTED);
-                if (phaseTick == t.emblemFlashTick()) out.add(ShiftEvent.EMBLEM_FLASH);
-                if (phaseTick >= t.transformTicks()) {
+                if (phaseTick == b.chargeStart()) out.add(ShiftEvent.CHARGE_STARTED);
+                if (phaseTick == b.burst()) out.add(ShiftEvent.BURST);
+                if (phaseTick == b.swap()) out.add(ShiftEvent.FORM_APPLIED);
+                if (phaseTick >= b.length()) {
                     phase = ShiftPhase.TRANSFORMED;
                     phaseTick = 0;
                     formTicksLeft = t.formDurationTicks();
@@ -167,9 +173,12 @@ public final class ShiftState {
                 }
             }
             case REVERTING -> {
+                ShiftTimings.Burst b = t.revert();
                 phaseTick++;
-                if (phaseTick == t.revertSwapTick()) out.add(ShiftEvent.FORM_REMOVED);
-                if (phaseTick >= t.revertTicks()) {
+                if (phaseTick == b.chargeStart()) out.add(ShiftEvent.CHARGE_STARTED);
+                if (phaseTick == b.burst()) out.add(ShiftEvent.BURST);
+                if (phaseTick == b.swap()) out.add(ShiftEvent.FORM_REMOVED);
+                if (phaseTick >= b.length()) {
                     rechargeTicksLeft = timedOut ? t.rechargeTicks() : t.manualRechargeTicks();
                     phase = ShiftPhase.IDLE;
                     formId = "";
@@ -188,10 +197,6 @@ public final class ShiftState {
         formTicksLeft = 0;
         timedOut = timeout;
         out.add(ShiftEvent.REVERT_STARTED);
-    }
-
-    private static float clamp01(float v) {
-        return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
     @Override

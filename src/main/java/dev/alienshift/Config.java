@@ -12,7 +12,7 @@ public final class Config {
 
     public static final ModConfigSpec.IntValue TRANSFORM_TICKS = BUILDER
             .comment("Length of the gameplay transformation sequence, in ticks (20 ticks = 1 s).")
-            .defineInRange("transformTicks", 40, 10, 200);
+            .defineInRange("transformTicks", 50, 10, 200);
 
     public static final ModConfigSpec.BooleanValue CINEMATIC_MODE = BUILDER
             .comment("Use the long camera-driven transformation sequence (about 5-6 s) instead of the gameplay one. Not implemented yet.")
@@ -31,8 +31,8 @@ public final class Config {
             .defineInRange("fastWarningTicks", 60, 0, 1200);
 
     public static final ModConfigSpec.IntValue REVERT_TICKS = BUILDER
-            .comment("Length of the revert sequence (flash), in ticks.")
-            .defineInRange("revertTicks", 20, 5, 100);
+            .comment("Length of the revert sequence (device blink, burst, flood), in ticks.")
+            .defineInRange("revertTicks", 36, 10, 100);
 
     public static final ModConfigSpec.IntValue RECHARGE_TICKS = BUILDER
             .comment("Device recharge time after timing out, in ticks.")

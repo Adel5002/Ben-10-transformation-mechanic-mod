@@ -7,7 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ShiftStateTest {
-    private static final ShiftTimings T = new ShiftTimings(40, 300, 200, 60, 20, 1200, 300);
+    private static final ShiftTimings T = new ShiftTimings(40, 300, 200, 60, 30, 1200, 300);
 
     private static List<ShiftEvent> run(ShiftState s, int ticks) {
         List<ShiftEvent> all = new ArrayList<>();
@@ -15,33 +15,53 @@ class ShiftStateTest {
         return all;
     }
 
+    private static ShiftState transformed() {
+        ShiftState s = new ShiftState();
+        s.startTransform("f", new ArrayList<>());
+        run(s, 40);
+        return s;
+    }
+
     @Test
-    void transformationFiresPhasesInOrderAndCompletesOnTime() {
+    void transformationChargesBurstsThenSwapsUnderTheFlood() {
         ShiftState s = new ShiftState();
         List<ShiftEvent> out = new ArrayList<>();
         assertTrue(s.startTransform("alienshift:brute", out));
         assertEquals(List.of(ShiftEvent.TRANSFORM_STARTED), out);
 
         List<ShiftEvent> events = run(s, 39);
-        assertEquals(List.of(ShiftEvent.ACTIVATION_FLASH, ShiftEvent.MORPH_STARTED, ShiftEvent.EMBLEM_FLASH), events);
+        assertEquals(List.of(ShiftEvent.CHARGE_STARTED, ShiftEvent.BURST, ShiftEvent.FORM_APPLIED), events);
         assertEquals(ShiftPhase.TRANSFORMING, s.phase());
 
         assertEquals(List.of(ShiftEvent.TRANSFORM_COMPLETED), s.tick(T));
         assertEquals(ShiftPhase.TRANSFORMED, s.phase());
         assertEquals(300, s.formTicksLeft());
-        assertEquals(1f, s.morphProgress(T));
+        assertTrue(s.formShown(T));
     }
 
     @Test
-    void morphProgressRampsBetweenMorphStartAndEmblem() {
+    void formAppearsOnlyAtTheSwapTick() {
         ShiftState s = new ShiftState();
         s.startTransform("f", new ArrayList<>());
-        run(s, T.morphStartTick());
-        assertEquals(0f, s.morphProgress(T));
-        run(s, (T.emblemFlashTick() - T.morphStartTick()) / 2);
-        assertEquals(0.5f, s.morphProgress(T), 0.06f);
-        run(s, T.emblemFlashTick());
-        assertEquals(1f, s.morphProgress(T));
+        int swap = T.transform().swap();
+        run(s, swap - 1);
+        assertFalse(s.formShown(T));
+        run(s, 1);
+        assertTrue(s.formShown(T));
+    }
+
+    @Test
+    void burstMomentsAreOrdered() {
+        for (ShiftTimings.Burst b : List.of(T.transform(), T.revert(),
+                new ShiftTimings(10, 300, 200, 60, 10, 0, 0).transform(),
+                new ShiftTimings(10, 300, 200, 60, 10, 0, 0).revert())) {
+            assertTrue(0 < b.chargeStart(), b.toString());
+            assertTrue(b.chargeStart() < b.burst(), b.toString());
+            assertTrue(b.burst() <= b.fillPeak(), b.toString());
+            assertTrue(b.fillPeak() <= b.swap(), b.toString());
+            assertTrue(b.swap() <= b.fadeStart(), b.toString());
+            assertTrue(b.fadeStart() < b.length(), b.toString());
+        }
     }
 
     @Test
@@ -53,17 +73,15 @@ class ShiftStateTest {
         run(s, 40);
         assertFalse(s.startTransform("g", out));
         s.requestRevert(out);
-        run(s, 20);
+        run(s, 30);
         assertEquals(ShiftPhase.IDLE, s.phase());
         assertTrue(s.rechargeTicksLeft() > 0);
         assertFalse(s.startTransform("g", out));
     }
 
     @Test
-    void timeoutWarnsThenRevertsWithFullRecharge() {
-        ShiftState s = new ShiftState();
-        s.startTransform("f", new ArrayList<>());
-        run(s, 40);
+    void timeoutWarnsThenBurstsBackWithFullRecharge() {
+        ShiftState s = transformed();
 
         List<ShiftEvent> beforeWarning = run(s, 99);
         assertFalse(beforeWarning.contains(ShiftEvent.WARNING_BEEP));
@@ -80,35 +98,32 @@ class ShiftStateTest {
         assertEquals(ShiftPhase.REVERTING, s.phase());
         assertTrue(s.timedOut());
 
-        List<ShiftEvent> revert = run(s, 20);
-        assertEquals(List.of(ShiftEvent.FORM_REMOVED, ShiftEvent.REVERT_COMPLETED), revert);
+        List<ShiftEvent> revert = run(s, 30);
+        assertEquals(List.of(ShiftEvent.CHARGE_STARTED, ShiftEvent.BURST, ShiftEvent.FORM_REMOVED,
+                ShiftEvent.REVERT_COMPLETED), revert);
         assertEquals(ShiftPhase.IDLE, s.phase());
         assertFalse(s.hasForm());
         assertEquals(1200, s.rechargeTicksLeft());
     }
 
     @Test
-    void formIsSwappedUnderTheFlashPeak() {
-        ShiftState s = new ShiftState();
-        s.startTransform("f", new ArrayList<>());
-        run(s, 40);
+    void humanReturnsOnlyAtTheRevertSwapTick() {
+        ShiftState s = transformed();
         s.requestRevert(new ArrayList<>());
-        List<ShiftEvent> events = run(s, T.revertSwapTick());
-        assertEquals(List.of(ShiftEvent.FORM_REMOVED), events);
-        assertEquals(0f, s.morphProgress(T));
+        run(s, T.revert().swap() - 1);
+        assertTrue(s.formShown(T));
+        assertEquals(List.of(ShiftEvent.FORM_REMOVED), s.tick(T));
+        assertFalse(s.formShown(T));
     }
 
     @Test
     void manualRevertUsesShortRecharge() {
-        ShiftState s = new ShiftState();
-        s.startTransform("f", new ArrayList<>());
-        run(s, 40);
+        ShiftState s = transformed();
         assertTrue(s.requestRevert(new ArrayList<>()));
         assertFalse(s.timedOut());
-        run(s, 20);
+        run(s, 30);
         assertEquals(300, s.rechargeTicksLeft());
-        List<ShiftEvent> events = run(s, 300);
-        assertEquals(List.of(ShiftEvent.RECHARGED), events);
+        assertEquals(List.of(ShiftEvent.RECHARGED), run(s, 300));
         assertTrue(s.canTransform());
     }
 
