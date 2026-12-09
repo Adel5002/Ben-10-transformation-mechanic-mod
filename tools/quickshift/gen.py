@@ -41,9 +41,22 @@ def bone(name, parent, pivot, cubes=(), rotation=None):
     bones.append(b)
 
 
-def cube(origin, size, paint="dark", **faces):
-    """paint: default pattern for every face; faces: per-face pattern overrides (front, back, sides, top, bottom)."""
-    return {"origin": list(origin), "size": list(size), "paint": paint, "faces": faces}
+def cube(origin, size, paint="dark", rot=None, pivot=None, **faces):
+    """paint: default pattern for every face; faces: per-face pattern overrides (front, back, sides, top, bottom).
+    rot/pivot: optional rotation of this cube alone (degrees, about pivot), for angled shapes without extra bones."""
+    c = {"origin": list(origin), "size": list(size), "paint": paint, "faces": faces}
+    if rot:
+        c["rotation"], c["pivot"] = list(rot), list(pivot)
+    return c
+
+
+def spike(x, y, z, length, height, paint="fin"):
+    """A blade pointing back (+z) that tapers to a point; the upper edge falls faster than the lower one rises."""
+    parts, seg = [], length / 4
+    for k, f in enumerate((1.0, 0.7, 0.45, 0.22)):
+        h = max(0.5, height * f)
+        parts.append(cube((x, y + (height - h) * 0.3, z + k * seg), (1, h, seg), paint))
+    return parts
 
 
 HIP = 16
@@ -52,41 +65,41 @@ NECK_COUNTER = -0.85  # neck tilt per degree of body lean that keeps the head le
 
 bone("root", None, (0, 0, 0))
 bone("body", "root", (0, HIP, 0), [
-    cube((-3, 16, -1.5), (6, 2, 3), "graphite"),                                   # pelvis
-    cube((-2, 18, -1.5), (4, 3, 3), "dark", front="abs"),                         # waist
+    cube((-2.5, 16, -1.5), (5, 2, 3), "dark", front="pelvis", back="graphite"),   # pelvis
+    cube((-2, 18, -1.5), (4, 3, 3), "dark", front="abs", sides="waist_side"),     # waist
     cube((-4, 21, -2.5), (8, 6, 5), "dark", front="chest", back="spine", sides="ribs"),
-    cube((-5.5, 25, -2), (3, 2, 4), "silver"),                                     # shoulder plates
-    cube((2.5, 25, -2), (3, 2, 4), "silver"),
+    cube((-5.5, 24.5, -2), (3, 2, 4), "silver", rot=(0, 0, 14), pivot=(-2.5, 26.5, 0)),   # shoulder plates
+    cube((2.5, 24.5, -2), (3, 2, 4), "silver", rot=(0, 0, -14), pivot=(2.5, 26.5, 0)),
 ])
 bone("neck", "body", (0, 27, -0.5), [cube((-1, 26.5, -1.5), (2, 3, 2), "graphite")], rotation=(NECK, 0, 0))
 bone("head", "neck", (0, 29.5, -1), [
-    cube((-2.5, 29, -4), (5, 4, 6), "dark", front="face", sides="cheek", top="crown"),   # skull
-    cube((-1.5, 29, -7), (3, 3, 3), "dark", top="snout_top", sides="snout_side"),         # snout
-    cube((-1, 29.5, -8), (2, 2, 1), "silver"),                                             # snout tip
+    cube((-2, 29, -3), (4, 4, 5), "dark", front="face", sides="cheek", top="crown", back="graphite"),  # skull
+    # muzzle: a stepped wedge, low on the face so the eyes above it stay visible from ahead
+    cube((-1.5, 29, -6), (3, 2.4, 3), "dark", top="snout_top", sides="snout_side", front="tip_side"),
+    cube((-1, 29.1, -8), (2, 1.6, 2), "dark", top="snout_top", sides="tip_side", front="graphite"),
+    cube((-0.5, 29.3, -9.5), (1, 0.9, 1.5), "graphite"),
 ], rotation=(-18, 0, 0))
-bone("fin_center", "head", (0, 33, -1.5), [
-    cube((-0.5, 32, -1.5), (1, 2, 8), "fin"),
-    cube((-0.5, 32.5, 6.5), (1, 1, 4), "fin"),
-], rotation=(2, 0, 0))
+# crest: a tall centre spike, two flanking ones splayed outward, a short low one at the back
+bone("fin_center", "head", (0, 33, -2), spike(-0.5, 32.2, -2.5, 13, 2.6), rotation=(17, 0, 0))
 for side, sx in (("right", -1), ("left", 1)):
-    x = -2.5 if side == "right" else 1.5
-    bone(f"fin_{side}", "head", (2 * sx, 32.5, -1), [
-        cube((x, 31.5, -1), (1, 2, 7), "fin"),
-        cube((x, 32, 6), (1, 1, 3), "fin"),
-    ], rotation=(-2, 20 * sx, 0))
+    bone(f"fin_{side}", "head", (1.4 * sx, 32.6, -1.5), spike(1.4 * sx - 0.5, 31.8, -2, 11, 2.2), rotation=(9, 16 * sx, 0))
+bone("fin_back", "head", (0, 31.5, 1.5), spike(-0.5, 30.6, 1, 7, 1.6), rotation=(-4, 0, 0))
 
 # tail: five tapering segments, each a bone so it can wave
-TAIL = [(3, 4), (2.5, 4), (2, 4), (1.5, 4), (1, 4)]
+TAIL = [(3, 4.5), (2.5, 4.5), (2, 4.5), (1.5, 4), (1.2, 4), (1, 3.5)]
+TAIL_REST = [-42, 10, 10, 12, 14, 16]
 z = 1.5
 prev = "body"
 for i, (w, length) in enumerate(TAIL, start=1):
     yc = 17
     bone(f"tail{i}", prev, (0, yc, z), [
-        cube((-w / 2, yc - w / 2, z), (w, w, length), "tail", glow_seg=(i in (2, 4)))],
-        rotation=(-30 if i == 1 else 13, 0, 0))
+        cube((-w / 2, yc - w / 2, z), (w, w, length), "tail", glow_seg=(i in (2, 4, 6)))],
+        rotation=(TAIL_REST[i - 1], 0, 0))
     prev = f"tail{i}"
     z += length
-bones[-1]["cubes"].append(cube((-0.25, 16.75, z), (0.5, 0.5, 2), "silver"))   # tip spike
+bones[-1]["cubes"] += [cube((-0.4, 16.6, z), (0.8, 0.8, 2), "silver"),            # tip spike
+                       cube((-0.2, 16.8, z + 2), (0.4, 0.4, 1.5), "silver")]
+TAIL_N = len(TAIL)
 
 
 def arm(side):
@@ -96,12 +109,13 @@ def arm(side):
     bone(f"{side}_forearm", f"{side}_arm", (5 * s, 19, 0), [
         cube((x0, 12, -1), (2, 7, 2), "dark", sides="forearm", front="forearm", back="forearm"),
         cube((x0, 16.5, 1), (2, 2, 1), "silver"),                                  # elbow plate
+        cube((x0 + (2 if s > 0 else -0.5), 13, -0.5), (0.5, 6, 1.5), "silver"),     # outer forearm blade
     ])
     bone(f"{side}_hand", f"{side}_forearm", (5 * s, 12, 0), [
         cube((x0, 10, -1), (2, 2, 2), "graphite"),
-        cube((x0, 7.5, -1), (0.5, 2.5, 0.5), "claw"),
-        cube((x0 + 0.75, 7, -1), (0.5, 3, 0.5), "claw"),
-        cube((x0 + 1.5, 7.5, -1), (0.5, 2.5, 0.5), "claw"),
+        cube((x0, 7, -1), (0.5, 3, 0.5), "claw"),
+        cube((x0 + 0.75, 6.5, -1), (0.5, 3.5, 0.5), "claw"),
+        cube((x0 + 1.5, 7, -1), (0.5, 3, 0.5), "claw"),
     ])
 
 
@@ -109,7 +123,7 @@ def leg(side):
     """Digitigrade: thigh forward, shin back, long foot forward, three toes on the ground."""
     s = -1 if side == "right" else 1
     x0 = -3.5 if side == "right" else 0.5
-    bone(f"{side}_leg", "root", (2 * s, HIP, 0), [cube((x0, HIP - 6, -1.5), (3, 6, 3), "dark", front="thigh", sides="thigh_side")],
+    bone(f"{side}_leg", "root", (2 * s, HIP, 0), [cube((x0 + 0.25, HIP - 6, -1.25), (2.5, 6, 2.5), "dark", front="thigh", sides="thigh_side")],
          rotation=(-20, 0, 0))
     bone(f"{side}_shin", f"{side}_leg", (2 * s, HIP - 5.5, 0), [cube((x0 + 0.5, HIP - 12.5, -1), (2, 7, 2), "dark", front="shin", back="calf")],
          rotation=(55, 0, 0))
@@ -119,6 +133,9 @@ def leg(side):
         cube((x0, HIP - 16.5, -3.5), (1, 1, 3), "toe"),
         cube((x0 + 1, HIP - 16.5, -4.5), (1, 1, 4), "toe"),
         cube((x0 + 2, HIP - 16.5, -3.5), (1, 1, 3), "toe"),
+        cube((x0 + 0.25, HIP - 16.5, -5), (0.5, 0.6, 1.5), "silver"),               # claw points
+        cube((x0 + 1.25, HIP - 16.5, -6), (0.5, 0.6, 1.5), "silver"),
+        cube((x0 + 2.25, HIP - 16.5, -5), (0.5, 0.6, 1.5), "silver"),
     ], rotation=(15, 0, 0))
 
 
@@ -176,34 +193,43 @@ def P(fx, fy, face, ctx):
     if p == "toe":
         return "silver" if face in ("front",) or fx < 0.3 and face in ("top", "sides") else "dark"
     if p == "fin":
-        # dark blade with a silver leading edge and a glowing lower edge
-        if face in ("sides",):
-            if fy > 0.8:
+        # dark blade with a silver upper edge and a glowing lower edge
+        if face == "sides":
+            if fy > 0.75:
                 return "glow"
-            return "silver" if fy < 0.3 else "dark"
-        return "silver" if face == "top" else "dark"
+            return "silver" if fy < 0.28 else "dark"
+        return "graphite" if face == "top" else "dark"
     if p == "tail":
-        # each segment: silver chevron collar at its root, dark behind; some segments carry a glow line
+        # each segment: a silver chevron at its root pointing to the tip; some segments carry a glow line on top
         if face in ("top", "sides"):
-            band = fx if face == "top" else fx
-            if band < 0.28 + 0.12 * abs(fy - 0.5) * 2:
+            band = fx if face == "sides" else 1 - fy        # 0 at the segment's root
+            across = fy if face == "sides" else fx
+            if band < 0.22 + 0.3 * (0.5 - abs(across - 0.5)):
                 return "silver"
-            if ctx.get("glow_seg") and face == "top" and abs(fy - 0.5) < 0.12 and band > 0.45:
+            if ctx.get("glow_seg") and face == "top" and abs(across - 0.5) < 0.14 and band > 0.5:
                 return "glow"
         return "dark"
     if p == "chest":
-        # silver V plate down the front, the device emblem high on the chest
+        # wide silver V plate down the front, the device emblem in a dark disc high on the chest
         ex, ey = fx - 0.5, fy - 0.36
         r = math.hypot(ex, ey * 1.33)
-        if r < 0.19:
+        if r < 0.2:
             if abs(ex) + abs(ey * 1.33) < 0.09:
                 return "glow"
-            return "glow" if r > 0.14 else "dark"
-        half = 0.5 - fy * 0.42
-        if abs(fx - 0.5) < half and fy < 0.95:
-            edge = abs(fx - 0.5) > half - 0.06
-            return "graphite" if edge else "silver"
+            return "glow" if 0.13 < r < 0.17 else "dark"
+        half = 0.5 - fy * 0.3
+        if abs(fx - 0.5) < half:
+            return "graphite" if abs(fx - 0.5) > half - 0.06 else "silver"
+        return "glow" if abs(fx - 0.5) > 0.44 and 0.4 < fy < 0.9 else "dark"
+    if p == "abs":
+        half = 0.38 - 0.1 * fy
+        if abs(fx - 0.5) < half:
+            return "graphite" if abs(fx - 0.5) > half - 0.1 or (fy * 3) % 1 < 0.12 else "silver"
         return "dark"
+    if p == "pelvis":
+        return "silver" if abs(fx - 0.5) < 0.28 * (1 - fy) + 0.02 else "dark"
+    if p == "waist_side":
+        return "glow" if abs(fx - 0.5) < 0.1 else "dark"
     if p == "spine":
         if abs(fx - 0.5) < 0.05:
             return "glow"
@@ -212,27 +238,41 @@ def P(fx, fy, face, ctx):
         return "dark"
     if p == "ribs":
         return "silver" if (fy * 4 + fx * 1.5) % 1 < 0.22 and fy < 0.7 else "dark"
-    if p == "abs":
-        return "graphite" if abs(fx - 0.5) < 0.06 or (fy * 3) % 1 < 0.15 else "dark"
     if p == "face":
-        # slit eyes angled down toward the snout; the snout covers the lower middle of this face
-        for sx in (-1, 1):
-            ex = 0.5 + sx * 0.3
-            if abs(fx - ex) < 0.2 and abs((fy - 0.32) - sx * (fx - ex) * 0.6) < 0.07:
-                return "glow"
+        # angled slit eyes, outer ends raised, above the muzzle
+        d = abs(fx - 0.5)
+        if 0.05 < d < 0.5 and abs(fy - (0.36 - 0.42 * (d - 0.05))) < 0.085:
+            return "glow"
         return "dark"
     if p == "cheek":
-        if 0.0 < fx < 0.4 and abs(fy - 0.3 - fx * 0.3) < 0.07:
-            return "glow"                       # the eye wraps around the side
-        if fy > 0.75:
-            return "silver"                     # jaw line
-        return "dark"
+        # (sides: fx 0 = front) the eye slit runs back from the face, a silver streak sweeps on behind it
+        if fx < 0.55 and abs(fy - (0.24 - 0.12 * fx)) < 0.09:
+            return "glow"
+        if fx >= 0.45 and abs(fy - (0.18 - 0.1 * fx)) < 0.11:
+            return "silver"
+        return "graphite" if fy > 0.85 else "dark"
     if p == "crown":
-        return "silver" if abs(fx - 0.5) < 0.25 and fy > 0.3 else "dark"
+        return "dark"
     if p == "snout_top":
-        return "silver" if abs(fx - 0.5) < 0.3 else "dark"
+        return "silver" if abs(fx - 0.5) < 0.12 else "dark"
+    if p == "brow":
+        # (top: fy 1 at the front) the eyes are slits along both edges of the sloping forehead, a V seen from ahead
+        d = abs(fx - 0.5)
+        if abs(d - (0.3 + 0.16 * (1 - fy))) < 0.08 and 0.3 < fy < 0.95:
+            return "glow"
+        return "silver" if d < 0.07 and fy < 0.6 else "dark"
     if p == "snout_side":
-        return "silver" if fy > 0.65 else "dark"
+        if fy < 0.2:
+            return "silver"                     # a silver lip along the top edge of the muzzle
+        return "graphite" if fy > 0.8 else "dark"
+    if p == "tip_side":
+        return "graphite" if fy > 0.7 else "dark"
+    if p == "snout_front":
+        # angled slit eyes across the upper face, inner ends low, outer ends high
+        d = abs(fx - 0.5)
+        if 0.08 < d < 0.5 and abs(fy - (0.42 - 0.55 * (d - 0.08))) < 0.1:
+            return "glow"
+        return "graphite" if fy > 0.75 else "dark"
     if p in ("forearm", "upperarm", "thigh", "thigh_side", "shin", "calf"):
         wave = 0.08 * math.sin(fy * 7 + (1 if face == "sides" else 0))
         if p == "forearm":
@@ -283,6 +323,8 @@ def paint_cube(img_tex, img_glow, c):
         for i in range(nx):
             for j in range(ny):
                 fx, fy = (i + 0.5) / nx, (j + 0.5) / ny
+                if face == "east":
+                    fx = 1 - fx                 # both sides: fx 0 at the front edge
                 mat = P(fx, fy, group, ctx)
                 rgb = colour(mat, fx, fy)
                 n = rng.uniform(-3, 3) if mat != "glow" else 0
@@ -338,7 +380,9 @@ for b in bones:
         if k in b:
             out[k] = b[k]
     if b["cubes"]:
-        out["cubes"] = [{"origin": c["origin"], "size": c["size"], "uv": c["uv"]} for c in b["cubes"]]
+        out["cubes"] = [{"origin": c["origin"], "size": c["size"], "uv": c["uv"],
+                         **({"pivot": c["pivot"], "rotation": c["rotation"]} if "rotation" in c else {})}
+                        for c in b["cubes"]]
     geo_bones.append(out)
 geo = {"format_version": "1.12.0", "minecraft:geometry": [{
     "description": {"identifier": f"geometry.{NAME}", "texture_width": LAYOUT, "texture_height": LAYOUT,
@@ -384,12 +428,13 @@ def merge(*parts):
 
 def tail(length, amp_y, amp_x, lift, lag=0.7):
     return {f"tail{i}": rot(x=sine(length, amp_x, -lag * i, lift if i == 1 else 0),
-                            y=sine(length, amp_y * (0.6 + 0.2 * i), -lag * i)) for i in range(1, 6)}
+                            y=sine(length, amp_y * (0.6 + 0.2 * i), -lag * i)) for i in range(1, TAIL_N + 1)}
 
 
 def fins(length, amp, lift):
     return {"fin_center": rot(x=sine(length, amp, 0, lift)),
-            "fin_left": rot(x=sine(length, amp, 0.5, lift)), "fin_right": rot(x=sine(length, amp, 0.5, lift))}
+            "fin_left": rot(x=sine(length, amp, 0.5, lift)), "fin_right": rot(x=sine(length, amp, 0.5, lift)),
+            "fin_back": rot(x=sine(length, amp, 1.0, lift))}
 
 
 def gait(length, legs, knee, arms, elbow, lean, bob, tail_lift):
