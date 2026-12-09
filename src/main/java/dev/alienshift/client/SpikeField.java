@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
  * a random delay so they do not all appear at once. Seeded by the entity so it never flickers.
  */
 public final class SpikeField {
-    public static final int COUNT = 30;
+    public static final int COUNT = 90;
 
     public final Vec3[] dir = new Vec3[COUNT];
     public final Vec3[] u = new Vec3[COUNT];
@@ -36,7 +36,7 @@ public final class SpikeField {
             // spread over the sphere, mostly sideways and up: spikes pointing into the ground are wasted
             double y = 1 - (i + 0.5) / COUNT * 1.35;
             double radius = Math.sqrt(Math.max(0, 1 - y * y));
-            double theta = golden * i + r.nextDouble() * 0.5;
+            double theta = golden * i + r.nextDouble() * 0.3;
             Vec3 d = new Vec3(Math.cos(theta) * radius + r.nextGaussian() * 0.12, y + r.nextGaussian() * 0.1,
                     Math.sin(theta) * radius + r.nextGaussian() * 0.12).normalize();
             dir[i] = d;
@@ -47,7 +47,7 @@ public final class SpikeField {
             u[i] = a.scale(Math.cos(twist)).add(b.scale(Math.sin(twist)));
             v[i] = d.cross(u[i]).normalize();
             length[i] = 0.45f + r.nextFloat() * 1.3f;
-            width[i] = 0.55f + r.nextFloat() * 0.95f;
+            width[i] = 0.45f + r.nextFloat() * 0.75f;
             delay[i] = r.nextFloat() * 0.5f;
         }
     }

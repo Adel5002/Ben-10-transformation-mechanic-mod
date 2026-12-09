@@ -52,7 +52,7 @@ public class ShiftGlowLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         // swollen, warped copies of the silhouette
         if (f.swell() <= 0.001f) return;
         for (int k = 1; k <= SHELLS; k++) {
-            float grow = 1f + 0.35f * f.swell() * k / SHELLS;
+            float grow = 1f + 0.5f * f.swell() * k / SHELLS;
             float wobble = 0.14f * f.warp();
             float t = ageInTicks * 0.55f + k * 1.9f;
             float sx = grow * (1f + wobble * (float) Math.sin(t));

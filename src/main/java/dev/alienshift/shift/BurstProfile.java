@@ -34,7 +34,7 @@ public final class BurstProfile {
         public static final Frame NONE = new Frame(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
-    public static final float MAX_SWELL = 0.75f;
+    public static final float MAX_SWELL = 1.05f;
     private static final float RING_MAX = 28f;
 
     /**
