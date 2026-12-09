@@ -75,9 +75,9 @@ bone("neck", "body", (0, 27, -0.5), [cube((-1, 26.5, -1.5), (2, 3, 2), "graphite
 bone("head", "neck", (0, 29.5, -1), [
     cube((-2, 29, -3), (4, 4, 5), "dark", front="face", sides="cheek", top="crown", back="graphite"),  # skull
     # muzzle: a stepped wedge, low on the face so the eyes above it stay visible from ahead
-    cube((-1.5, 29, -6), (3, 2.4, 3), "dark", top="snout_top", sides="snout_side", front="tip_side"),
-    cube((-1, 29.1, -8), (2, 1.6, 2), "dark", top="snout_top", sides="tip_side", front="graphite"),
-    cube((-0.5, 29.3, -9.5), (1, 0.9, 1.5), "graphite"),
+    cube((-1.5, 29, -4.5), (3, 2.4, 1.5), "dark", top="snout_top", sides="snout_side", front="tip_side"),
+    cube((-1, 29.1, -5.5), (2, 1.6, 1), "dark", top="snout_top", sides="tip_side", front="graphite"),
+    cube((-0.5, 29.3, -6.5), (1, 1, 1), "graphite"),
 ], rotation=(-18, 0, 0))
 # crest: a tall centre spike, two flanking ones splayed outward, a short low one at the back
 bone("fin_center", "head", (0, 33, -2), spike(-0.5, 32.2, -2.5, 13, 2.6), rotation=(17, 0, 0))
