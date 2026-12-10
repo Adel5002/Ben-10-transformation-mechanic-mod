@@ -29,6 +29,7 @@ public final class ClientGameEvents {
         while (ClientKeys.PREVIOUS.consumeClick()) send(ShiftActionPayload.Action.PREVIOUS_FORM);
         // the ability belongs to the form, not the device: the server checks the form itself
         while (ClientKeys.ABILITY.consumeClick()) PacketDistributor.sendToServer(new ShiftActionPayload(ShiftActionPayload.Action.ABILITY));
+        while (ClientKeys.ULTIMATE.consumeClick()) PacketDistributor.sendToServer(new ShiftActionPayload(ShiftActionPayload.Action.ULTIMATE));
 
         if (mc.isPaused()) return;
         // Predict between server syncs so timers and flashes run smoothly. Every state change resyncs.
@@ -48,6 +49,12 @@ public final class ClientGameEvents {
     @SubscribeEvent
     static void onFov(ComputeFovModifierEvent event) {
         ShiftState s = ShiftServer.state(event.getPlayer());
+        // a speed form would otherwise blow the view wide open: vanilla widens it with the speed attribute
+        if (s.phase() == dev.alienshift.shift.ShiftPhase.TRANSFORMED
+                && ShiftServer.form(s).orElse(null) == dev.alienshift.form.ShiftForms.QUICKSHIFT) {
+            float cap = s.ultimateActive() ? 1.3f : 1.18f;
+            event.setNewFovModifier(Math.min(event.getNewFovModifier(), cap));
+        }
         float partial = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         event.setNewFovModifier(event.getNewFovModifier() * ShiftFx.fov(s, Config.timings(), partial)
                 * dev.alienshift.client.form.FormDebug.zoom);

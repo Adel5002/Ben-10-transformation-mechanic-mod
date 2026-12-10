@@ -17,6 +17,8 @@ public final class ClientKeys {
 
     public static final KeyMapping ABILITY = new KeyMapping("key.alienshift.ability",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+    public static final KeyMapping ULTIMATE = new KeyMapping("key.alienshift.ultimate",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
 
     private ClientKeys() {}
 }

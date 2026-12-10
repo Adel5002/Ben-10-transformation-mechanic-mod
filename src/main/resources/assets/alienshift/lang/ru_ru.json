@@ -26,5 +26,9 @@
   "alienshift.configuration.stunTicks": "Оглушение после таймаута (тики)",
   "key.alienshift.ability": "Способность формы",
   "hud.alienshift.ability_ready": "Способность готова",
-  "hud.alienshift.ability_cooldown": "Способность %s с"
+  "hud.alienshift.ability_cooldown": "Способность %s с",
+  "key.alienshift.ultimate": "Ультимейт формы",
+  "hud.alienshift.ultimate_ready": "Гиперразгон готов",
+  "hud.alienshift.ultimate_cooldown": "Гиперразгон %s с",
+  "hud.alienshift.ultimate_active": "ГИПЕРРАЗГОН %s с"
 }

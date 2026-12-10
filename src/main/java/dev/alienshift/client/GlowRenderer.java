@@ -51,6 +51,54 @@ public final class GlowRenderer {
     }
 
     /**
+     * A luminous streak along {@code pts} (camera-relative, newest first): a camera-facing ribbon that thins
+     * and fades toward its tail, a coloured halo around a pale core. Additive; hidden behind blocks.
+     */
+    public static void drawRibbon(Matrix4f m, java.util.List<Vec3> pts, float width, int color, float alpha) {
+        int n = pts.size();
+        if (n < 2 || alpha <= 0.001f) return;
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        ribbonPass(bb, m, pts, width, color, alpha * 0.55f);
+        ribbonPass(bb, m, pts, width * 0.32f, lerp(color, ShiftColors.WHITE, 0.7f), alpha);
+        end(bb);
+    }
+
+    private static void ribbonPass(BufferBuilder bb, Matrix4f m, java.util.List<Vec3> pts, float width, int rgb, float alpha) {
+        int n = pts.size();
+        Vec3[] left = new Vec3[n], right = new Vec3[n];
+        float[] a = new float[n];
+        for (int i = 0; i < n; i++) {
+            Vec3 p = pts.get(i);
+            Vec3 tangent = pts.get(Math.min(n - 1, i + 1)).subtract(pts.get(Math.max(0, i - 1)));
+            Vec3 side = tangent.cross(p);
+            double len = side.length();
+            side = len < 1e-6 ? new Vec3(0, 1, 0) : side.scale(1 / len);
+            float k = i / (float) (n - 1);
+            double w = width * Math.pow(1 - k, 0.6) + 0.004;
+            left[i] = p.add(side.scale(w));
+            right[i] = p.subtract(side.scale(w));
+            // near the camera a streak would fill the screen: fade it out there
+            float near = (float) Math.min(1, Math.max(0, (p.length() - 1.5) / 2.5));
+            a[i] = alpha * (float) Math.pow(1 - k, 1.4) * near;
+        }
+        for (int i = 0; i < n - 1; i++) {
+            if (pts.get(i).distanceToSqr(pts.get(i + 1)) < 1e-6) continue;
+            vertex(bb, m, left[i], rgb, 1f, a[i]);
+            vertex(bb, m, right[i], rgb, 1f, a[i]);
+            vertex(bb, m, right[i + 1], rgb, 1f, a[i + 1]);
+            vertex(bb, m, left[i], rgb, 1f, a[i]);
+            vertex(bb, m, right[i + 1], rgb, 1f, a[i + 1]);
+            vertex(bb, m, left[i + 1], rgb, 1f, a[i + 1]);
+        }
+    }
+
+    /**
      * Spikes around a character: the sharp tip sits on the (swollen) silhouette and points at the
      * character, the wide base points away. {@code c} is the body centre relative to the camera.
      *

@@ -32,7 +32,16 @@ public final class FormAbilities {
     private static final float DASH_DAMAGE = 5f;
     public static final int PHASE_RANGE = 4;
 
+    /**
+     * Quickshift ultimate, Overdrive: for {@link #ULT_TICKS} the form runs twice as fast again, leaving
+     * luminous streaks, and takes no fall damage.
+     */
+    public static final int ULT_TICKS = 200;
+    public static final int ULT_COOLDOWN = 600;
+    public static final double ULT_SPEED = 1.0;
+
     private static final Map<UUID, Vec3> DASH_DIR = new HashMap<>();
+    private static final Set<UUID> OVERDRIVE = new HashSet<>();
     private static final Map<UUID, Set<Integer>> DASH_HIT = new HashMap<>();
 
     /** The ability key: starts the current form's ability if it has one and it is ready. */
@@ -53,8 +62,24 @@ public final class FormAbilities {
         ShiftServer.sync(player);
     }
 
+    /** The ultimate key: starts the current form's ultimate if it has one and it is ready. */
+    public static void useUltimate(ServerPlayer player) {
+        ShiftState s = ShiftServer.state(player);
+        if (ShiftServer.form(s).orElse(null) != ShiftForms.QUICKSHIFT) return;
+        if (!s.startUltimate(ULT_TICKS, ULT_COOLDOWN)) return;
+        ServerLevel level = player.serverLevel();
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE,
+                SoundSource.PLAYERS, 1.0f, 1.8f);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_RIPTIDE_3,
+                SoundSource.PLAYERS, 0.9f, 1.3f);
+        Vec3 c = player.position().add(0, player.getBbHeight() * 0.5, 0);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 40, 0.4, 0.7, 0.4, 0.4);
+        ShiftServer.sync(player);
+    }
+
     /** Called every server tick while transformed. */
     static void tick(ServerPlayer player, ShiftState s) {
+        tickOverdrive(player, s);
         UUID id = player.getUUID();
         if (!s.abilityActive()) {
             if (DASH_DIR.remove(id) != null) DASH_HIT.remove(id);
@@ -87,6 +112,28 @@ public final class FormAbilities {
         }
     }
 
+    private static void tickOverdrive(ServerPlayer player, ShiftState s) {
+        UUID id = player.getUUID();
+        boolean on = s.ultimateActive();
+        if (on && OVERDRIVE.add(id)) ShiftServer.setUltimateSpeed(player, ULT_SPEED);
+        if (!on) {
+            if (OVERDRIVE.remove(id)) {
+                ShiftServer.setUltimateSpeed(player, 0);
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_DEACTIVATE,
+                        SoundSource.PLAYERS, 0.8f, 1.6f);
+            }
+            return;
+        }
+        player.resetFallDistance();
+        if (player.getDeltaMovement().horizontalDistanceSqr() > 0.01) {
+            ServerLevel level = player.serverLevel();
+            level.sendParticles(new DustParticleOptions(new Vector3f(0.51f, 0.91f, 1f), 1.2f),
+                    player.getX(), player.getY() + 0.15, player.getZ(), 3, 0.2, 0.1, 0.2, 0);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 0.9, player.getZ(),
+                    1, 0.25, 0.5, 0.25, 0.02);
+        }
+    }
+
     /** A wall ahead: look for room on the far side of it and slip through. */
     private static void phaseThrough(ServerPlayer player, ServerLevel level, Vec3 dir) {
         Vec3 from = player.position();
@@ -111,6 +158,7 @@ public final class FormAbilities {
     }
 
     static void clear(ServerPlayer player) {
+        OVERDRIVE.remove(player.getUUID());
         DASH_DIR.remove(player.getUUID());
         DASH_HIT.remove(player.getUUID());
     }

@@ -26,5 +26,9 @@
   "alienshift.configuration.stunTicks": "Daze after timeout (ticks)",
   "key.alienshift.ability": "Form ability",
   "hud.alienshift.ability_ready": "Ability ready",
-  "hud.alienshift.ability_cooldown": "Ability %ss"
+  "hud.alienshift.ability_cooldown": "Ability %ss",
+  "key.alienshift.ultimate": "Form ultimate",
+  "hud.alienshift.ultimate_ready": "Overdrive ready",
+  "hud.alienshift.ultimate_cooldown": "Overdrive %ss",
+  "hud.alienshift.ultimate_active": "OVERDRIVE %ss"
 }

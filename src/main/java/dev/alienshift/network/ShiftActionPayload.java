@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Client to server: a key press on the device. The server validates everything. */
 public record ShiftActionPayload(Action action) implements CustomPacketPayload {
-    public enum Action { TOGGLE, NEXT_FORM, PREVIOUS_FORM, ABILITY }
+    public enum Action { TOGGLE, NEXT_FORM, PREVIOUS_FORM, ABILITY, ULTIMATE }
 
     public static final Type<ShiftActionPayload> TYPE = new Type<>(AlienShift.id("action"));
 
@@ -28,8 +28,13 @@ public record ShiftActionPayload(Action action) implements CustomPacketPayload {
 
     public static void handle(ShiftActionPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
+        // abilities belong to the form, not the device: each checks the current form itself
         if (payload.action() == Action.ABILITY) {
-            FormAbilities.use(player); // checks the current form itself
+            FormAbilities.use(player);
+            return;
+        }
+        if (payload.action() == Action.ULTIMATE) {
+            FormAbilities.useUltimate(player);
             return;
         }
         if (!ShiftServer.hasDevice(player)) return;
@@ -37,7 +42,7 @@ public record ShiftActionPayload(Action action) implements CustomPacketPayload {
             case TOGGLE -> ShiftServer.toggle(player);
             case NEXT_FORM -> ShiftServer.cycle(player, 1);
             case PREVIOUS_FORM -> ShiftServer.cycle(player, -1);
-            case ABILITY -> FormAbilities.use(player);
+            case ABILITY, ULTIMATE -> { }
         }
     }
 }

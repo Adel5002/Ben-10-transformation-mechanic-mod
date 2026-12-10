@@ -30,6 +30,8 @@ public final class ShiftStateCodecs {
                 ByteBufCodecs.BOOL.encode(buf, s.timedOut());
                 ByteBufCodecs.VAR_INT.encode(buf, s.abilityTicks());
                 ByteBufCodecs.VAR_INT.encode(buf, s.abilityCooldown());
+                ByteBufCodecs.VAR_INT.encode(buf, s.ultimateTicks());
+                ByteBufCodecs.VAR_INT.encode(buf, s.ultimateCooldown());
             },
             buf -> decode(buf));
 
@@ -43,6 +45,7 @@ public final class ShiftStateCodecs {
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf));
         s.setAbility(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf));
+        s.setUltimate(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf));
         return s;
     }
 

@@ -185,4 +185,29 @@ class ShiftStateTest {
         assertEquals(0, s.abilityCooldown());
         assertEquals(s.abilityTicks(), s.copy().abilityTicks());
     }
+
+    @Test
+    void ultimateRunsIndependentlyOfTheAbility() {
+        assertFalse(new ShiftState().startUltimate(200, 900));
+        ShiftState s = transformed();
+        assertTrue(s.startAbility(8, 50));
+        assertTrue(s.startUltimate(200, 900), "the ultimate has its own timer");
+        assertFalse(s.startUltimate(200, 900));
+        run(s, 199);
+        assertTrue(s.ultimateActive());
+        run(s, 1);
+        assertFalse(s.ultimateActive());
+        assertEquals(900, s.ultimateCooldown());
+        ShiftState c = s.copy();
+        assertEquals(900, c.ultimateCooldown());
+    }
+
+    @Test
+    void revertEndsTheUltimate() {
+        ShiftState s = transformed();
+        s.startUltimate(200, 900);
+        s.requestRevert(new ArrayList<>());
+        assertFalse(s.ultimateActive());
+        assertEquals(0, s.ultimateCooldown());
+    }
 }

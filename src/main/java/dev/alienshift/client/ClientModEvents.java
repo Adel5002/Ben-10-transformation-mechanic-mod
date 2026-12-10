@@ -19,6 +19,7 @@ public final class ClientModEvents {
         event.register(ClientKeys.NEXT);
         event.register(ClientKeys.PREVIOUS);
         event.register(ClientKeys.ABILITY);
+        event.register(ClientKeys.ULTIMATE);
     }
 
     @SubscribeEvent

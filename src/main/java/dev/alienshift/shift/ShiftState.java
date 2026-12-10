@@ -20,6 +20,9 @@ public final class ShiftState {
     /** Ticks left of the form's active ability, and of its cooldown. Not saved: a relog just ends them. */
     private int abilityTicks;
     private int abilityCooldown;
+    /** Ticks left of the form's ultimate, and of its cooldown. Not saved either. */
+    private int ultimateTicks;
+    private int ultimateCooldown;
 
     public ShiftState() {}
 
@@ -37,6 +40,7 @@ public final class ShiftState {
     public ShiftState copy() {
         ShiftState c = new ShiftState(phase, formId, selected, phaseTick, formTicksLeft, rechargeTicksLeft, timedOut);
         c.setAbility(abilityTicks, abilityCooldown);
+        c.setUltimate(ultimateTicks, ultimateCooldown);
         return c;
     }
 
@@ -44,6 +48,12 @@ public final class ShiftState {
     public void setAbility(int ticks, int cooldown) {
         abilityTicks = Math.max(0, ticks);
         abilityCooldown = Math.max(0, cooldown);
+    }
+
+    /** Restores the ultimate timers (network sync). */
+    public void setUltimate(int ticks, int cooldown) {
+        ultimateTicks = Math.max(0, ticks);
+        ultimateCooldown = Math.max(0, cooldown);
     }
 
     public void copyFrom(ShiftState other) {
@@ -56,6 +66,8 @@ public final class ShiftState {
         timedOut = other.timedOut;
         abilityTicks = other.abilityTicks;
         abilityCooldown = other.abilityCooldown;
+        ultimateTicks = other.ultimateTicks;
+        ultimateCooldown = other.ultimateCooldown;
     }
 
     // ---- queries ----
@@ -72,6 +84,13 @@ public final class ShiftState {
 
     public boolean abilityActive() {
         return phase == ShiftPhase.TRANSFORMED && abilityTicks > 0;
+    }
+
+    public int ultimateTicks() { return ultimateTicks; }
+    public int ultimateCooldown() { return ultimateCooldown; }
+
+    public boolean ultimateActive() {
+        return phase == ShiftPhase.TRANSFORMED && ultimateTicks > 0;
     }
 
     public boolean hasForm() {
@@ -147,6 +166,14 @@ public final class ShiftState {
         return true;
     }
 
+    /** Starts the form's ultimate. Returns false unless transformed and off cooldown. */
+    public boolean startUltimate(int duration, int cooldown) {
+        if (phase != ShiftPhase.TRANSFORMED || ultimateCooldown > 0 || ultimateTicks > 0) return false;
+        ultimateTicks = duration;
+        ultimateCooldown = duration + cooldown;
+        return true;
+    }
+
     /** Debug/command helper: sets the remaining form time. */
     public void setFormTicksLeft(int ticks) {
         if (phase == ShiftPhase.TRANSFORMED) formTicksLeft = Math.max(1, ticks);
@@ -168,6 +195,8 @@ public final class ShiftState {
         timedOut = false;
         abilityTicks = 0;
         abilityCooldown = 0;
+        ultimateTicks = 0;
+        ultimateCooldown = 0;
     }
 
     // ---- tick ----
@@ -195,6 +224,8 @@ public final class ShiftState {
                 phaseTick++;
                 if (abilityTicks > 0) abilityTicks--;
                 if (abilityCooldown > 0) abilityCooldown--;
+                if (ultimateTicks > 0) ultimateTicks--;
+                if (ultimateCooldown > 0) ultimateCooldown--;
                 formTicksLeft--;
                 if (formTicksLeft <= 0) {
                     beginRevert(true, out);
@@ -227,6 +258,8 @@ public final class ShiftState {
         phaseTick = 0;
         abilityTicks = 0;
         abilityCooldown = 0;
+        ultimateTicks = 0;
+        ultimateCooldown = 0;
         formTicksLeft = 0;
         timedOut = timeout;
         out.add(ShiftEvent.REVERT_STARTED);
@@ -235,6 +268,7 @@ public final class ShiftState {
     @Override
     public String toString() {
         return "ShiftState{" + phase + ", form=" + formId + ", sel=" + selected + ", t=" + phaseTick
-                + ", left=" + formTicksLeft + ", recharge=" + rechargeTicksLeft + ", timedOut=" + timedOut + ", ability=" + abilityTicks + "/" + abilityCooldown + '}';
+                + ", left=" + formTicksLeft + ", recharge=" + rechargeTicksLeft + ", timedOut=" + timedOut + ", ability=" + abilityTicks + "/" + abilityCooldown
+                + ", ultimate=" + ultimateTicks + "/" + ultimateCooldown + '}';
     }
 }

@@ -53,6 +53,7 @@ public final class ShiftServer {
     private static final ResourceLocation MOD_JUMP = AlienShift.id("form_jump");
     private static final ResourceLocation MOD_STEP = AlienShift.id("form_step");
     private static final ResourceLocation MOD_KNOCKBACK = AlienShift.id("form_knockback");
+    private static final ResourceLocation MOD_ULTIMATE = AlienShift.id("form_ultimate_speed");
 
     public static ShiftState state(Player player) {
         return player.getData(ModAttachments.SHIFT_STATE);
@@ -237,11 +238,17 @@ public final class ShiftServer {
                 java.util.Map.entry(Attributes.JUMP_STRENGTH, MOD_JUMP),
                 java.util.Map.entry(Attributes.STEP_HEIGHT, MOD_STEP),
                 java.util.Map.entry(Attributes.KNOCKBACK_RESISTANCE, MOD_KNOCKBACK),
+                java.util.Map.entry(Attributes.MOVEMENT_SPEED, MOD_ULTIMATE),
                 java.util.Map.entry(Attributes.MAX_HEALTH, MOD_HEALTH))) {
             AttributeInstance instance = player.getAttribute(pair.getKey());
             if (instance != null) instance.removeModifier(pair.getValue());
         }
         clampHealth(player);
+    }
+
+    /** The ultimate's extra speed, on top of the form's own; zero removes it. */
+    static void setUltimateSpeed(ServerPlayer player, double amount) {
+        setModifier(player, Attributes.MOVEMENT_SPEED, MOD_ULTIMATE, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 
     private static void setModifier(Player player, Holder<Attribute> attribute, ResourceLocation id, double amount,

@@ -111,6 +111,14 @@ public final class ShiftHud {
                             ? Component.translatable("hud.alienshift.ability_cooldown", (s.abilityCooldown() + 19) / 20)
                             : Component.translatable("hud.alienshift.ability_ready");
                     g.drawString(font, ability, x, y + 17, s.abilityCooldown() > 0 ? 0xFF888888 : 0xFF000000 | active.color(), true);
+                    Component ultimate = s.ultimateActive()
+                            ? Component.translatable("hud.alienshift.ultimate_active", (s.ultimateTicks() + 19) / 20)
+                            : s.ultimateCooldown() > 0
+                            ? Component.translatable("hud.alienshift.ultimate_cooldown", (s.ultimateCooldown() + 19) / 20)
+                            : Component.translatable("hud.alienshift.ultimate_ready");
+                    int ultColor = s.ultimateActive() ? ((s.ultimateTicks() / 5) % 2 == 0 ? ShiftColors.WHITE : active.color())
+                            : s.ultimateCooldown() > 0 ? 0x888888 : active.color();
+                    g.drawString(font, ultimate, x, y + 27, 0xFF000000 | ultColor, true);
                 }
             }
             case REVERTING -> g.drawString(font, active.displayName(), x, y, ShiftColors.ALARM | 0xFF000000, true);

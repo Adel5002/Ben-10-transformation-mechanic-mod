@@ -101,8 +101,7 @@ public final class FormRenderers {
         if (mc.level == null || mc.isPaused()) return;
         for (Player player : mc.level.players()) {
             ArrayDeque<Vec3> trail = TRAILS.computeIfAbsent(player.getId(), k -> new ArrayDeque<>());
-            boolean fast = shownForm(player) != null
-                    && (ShiftServer.state(player).abilityActive() || (player.isSprinting() && player.getDeltaMovement().horizontalDistanceSqr() > 0.04));
+            boolean fast = SpeedStreaks.fast(player);
             if (fast) {
                 trail.addFirst(player.position());
                 while (trail.size() > TRAIL_LENGTH) trail.removeLast();
